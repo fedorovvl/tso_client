@@ -8,399 +8,6 @@ var ShortcutTrader = (function () {
         $('#FT_ItemPickerModal').remove();
     } catch (e) {}
 
-    // ─── Localization (native game loca + multi-language fallbacks) ─────────
-
-    var TRANSLATIONS = {
-        'en-uk': {
-            cat_WarehouseTab1: 'Basic',
-            cat_WarehouseTab2: 'Improved',
-            cat_WarehouseTab3: 'Advanced',
-            cat_WarehouseTab4: 'Expert',
-            cat_WarehouseTab5: 'Military',
-            cat_WarehouseTab6: 'Event',
-            cat_WarehouseTab7: 'Collectibles',
-            cat_WarehouseTab8: 'Elite',
-            cat_Buffs:         'Buffs',
-            cat_Adventures:    'Adventures',
-            cat_Buildings:     'Buildings',
-            fill_deposit:      'Add to deposit',
-            select_item:       'Select item',
-            search_placeholder:'Search...',
-            available:         'Available',
-            available_only:    'In stock only',
-            include_star:      'Include Star Menu stock',
-            star_menu:         'Star',
-            confirm:           'Confirm',
-            close:             'Close',
-            offer:             'Offer',
-            cost:              'Cost',
-            loading:           'Loading...',
-            all:               'All',
-            not_found:         'Nothing found',
-            current_selection: 'Current selection',
-            seconds_short:     '{0} s',
-            send_delay:        'Delay between orders:',
-            catalog_ui_on:     'Catalog UI (picker with search): ON',
-            catalog_ui_off:    'Catalog UI (picker with search): OFF — quick input',
-            settings:          'Settings',
-            lot:               'Lot',
-            friends:           'Friends',
-            select_all:        'Select all',
-            no_slots:          'No free slots!',
-            slot:              'Slot',
-            selected:          'Selected',
-            click_select:      'Click to select',
-            none:              'None',
-            add_lot:           'Add',
-            delete:            'Delete',
-            send_lot:          'Send',
-            select:            'Select',
-            cannot_afford:     'Not enough resources!',
-            add_friend:        'Add friend',
-            orders_waiting:    'Orders waiting',
-            allowed_slots:     'Allowed slots',
-            trade_offer:       'Trade offer',
-            trade_initiated:   'placed on market',
-            player:            'Player',
-            not_home:          'Not your home zone!'
-        },
-        'ru-ru': {
-            cat_WarehouseTab1: 'Базовые',
-            cat_WarehouseTab2: 'Улучшенные',
-            cat_WarehouseTab3: 'Усовершенствованные',
-            cat_WarehouseTab4: 'Искусные',
-            cat_WarehouseTab5: 'Войска',
-            cat_WarehouseTab6: 'Событие',
-            cat_WarehouseTab7: 'Коллекции',
-            cat_WarehouseTab8: 'Элита',
-            cat_Buffs:         'Усилители',
-            cat_Adventures:    'Приключения',
-            cat_Buildings:     'Здания',
-            fill_deposit:      'Добавить к залежи',
-            select_item:       'Выбор товара',
-            search_placeholder:'Поиск...',
-            available:         'В наличии',
-            available_only:    'Только в наличии',
-            include_star:      'Учитывать запасы в звездном меню',
-            star_menu:         'Звезда',
-            confirm:           'Подтвердить',
-            close:             'Закрыть',
-            offer:             'Предложение',
-            cost:              'Стоимость',
-            loading:           'Загрузка...',
-            all:               'Все',
-            not_found:         'Ничего не найдено',
-            current_selection: 'Текущий выбор',
-            seconds_short:     '{0} сек',
-            send_delay:        'Пауза между ордерами:',
-            catalog_ui_on:     'Удобный UI (каталог с поиском): ВКЛ',
-            catalog_ui_off:    'Удобный UI (каталог с поиском): ВЫКЛ — быстрый ввод',
-            settings:          'Настройки',
-            lot:               'Лот',
-            friends:           'Друзья',
-            select_all:        'Выбрать все',
-            no_slots:          'Нет свободных торговых слотов!',
-            slot:              'Место',
-            selected:          'Выбрано',
-            click_select:      'Нажмите для выбора',
-            none:              'Нет',
-            add_lot:           'Добавить лот',
-            delete:            'Удалить',
-            send_lot:          'Отправить лот',
-            select:            'Выбрать',
-            cannot_afford:     'Недостаточно ресурсов на складе!',
-            add_friend:        'Добавить друга',
-            orders_waiting:    'Заказов ожидает',
-            allowed_slots:     'Разрешено слотов',
-            trade_offer:       'Предложение сделки',
-            trade_initiated:   'выставлено на рынок',
-            player:            'Игрок',
-            not_home:          'Вы должны быть на домашнем острове!'
-        },
-        'de-de': {
-            cat_WarehouseTab1: 'Einfach',
-            cat_WarehouseTab2: 'Verbessert',
-            cat_WarehouseTab3: 'Gehoben',
-            cat_WarehouseTab4: 'Luxus',
-            cat_WarehouseTab5: 'Militär',
-            cat_WarehouseTab6: 'Event',
-            cat_WarehouseTab7: 'Sammelgegenstände',
-            cat_WarehouseTab8: 'Elite',
-            cat_Buffs:         'Förderungen',
-            cat_Adventures:    'Abenteuer',
-            cat_Buildings:     'Gebäude',
-            fill_deposit:      'Vorkommen auffüllen',
-            select_item:       'Artikel wählen',
-            search_placeholder:'Suche...',
-            available:         'Verfügbar',
-            available_only:    'Nur verfügbare',
-            include_star:      'Sternmenü-Bestand einbeziehen',
-            star_menu:         'Stern',
-            confirm:           'Bestätigen',
-            close:             'Schließen',
-            offer:             'Angebot',
-            cost:              'Kosten',
-            loading:           'Laden...',
-            all:               'Alle',
-            not_found:         'Nichts gefunden',
-            current_selection: 'Aktuelle Auswahl',
-            seconds_short:     '{0} Sek.',
-            send_delay:        'Pause zwischen Angeboten:',
-            catalog_ui_on:     'Katalog-UI (Auswahl mit Suche): EIN',
-            catalog_ui_off:    'Katalog-UI (Auswahl mit Suche): AUS — Schnelleingabe',
-            settings:          'Einstellungen',
-            lot:               'Posten',
-            friends:           'Freunde',
-            select_all:        'Alle auswählen',
-            no_slots:          'Keine freien Plätze!',
-            slot:              'Platz',
-            selected:          'Ausgewählt',
-            click_select:      'Zum Auswählen klicken',
-            none:              'Keine',
-            add_lot:           'Hinzufügen',
-            delete:            'Löschen',
-            send_lot:          'Senden',
-            select:            'Auswählen',
-            cannot_afford:     'Nicht genügend Rohstoffe!',
-            add_friend:        'Freund hinzufügen',
-            orders_waiting:    'Wartende Aufträge',
-            allowed_slots:     'Erlaubte Plätze',
-            trade_offer:       'Handelsangebot',
-            trade_initiated:   'auf den Markt gestellt',
-            player:            'Spieler',
-            not_home:          'Das ist nicht Ihre Heimatzone!'
-        },
-        'fr-fr': {
-            cat_WarehouseTab1: 'Basique',
-            cat_WarehouseTab2: 'Intermédiaire',
-            cat_WarehouseTab3: 'Avancé',
-            cat_WarehouseTab4: 'Expert',
-            cat_WarehouseTab5: 'Militaire',
-            cat_WarehouseTab6: 'Événement',
-            cat_WarehouseTab7: 'Objets à ramasser',
-            cat_WarehouseTab8: 'Élite',
-            cat_Buffs:         'Fortifiants',
-            cat_Adventures:    'Aventures',
-            cat_Buildings:     'Bâtiments',
-            fill_deposit:      'Ajouter au dépôt',
-            select_item:       'Choisir un objet',
-            search_placeholder:'Rechercher...',
-            available:         'Disponible',
-            available_only:    'En stock uniquement',
-            include_star:      'Inclure le stock du menu Étoile',
-            star_menu:         'Étoile',
-            confirm:           'Confirmer',
-            close:             'Fermer',
-            offer:             'Offre',
-            cost:              'Coût',
-            loading:           'Chargement...',
-            all:               'Tout',
-            not_found:         'Aucun résultat',
-            current_selection: 'Sélection actuelle',
-            seconds_short:     '{0} s',
-            send_delay:        'Délai entre les offres :',
-            catalog_ui_on:     'Catalogue UI (avec recherche) : ACTIVÉ',
-            catalog_ui_off:    'Catalogue UI (avec recherche) : DÉSACTIVÉ — saisie rapide',
-            settings:          'Paramètres',
-            lot:               'Lot',
-            friends:           'Amis',
-            select_all:        'Tout sélectionner',
-            no_slots:          'Aucun emplacement libre !',
-            slot:              'Emplacement',
-            selected:          'Sélectionné',
-            click_select:      'Cliquer pour choisir',
-            none:              'Aucun',
-            add_lot:           'Ajouter',
-            delete:            'Supprimer',
-            send_lot:          'Envoyer',
-            select:            'Choisir',
-            cannot_afford:     'Ressources insuffisantes !',
-            add_friend:        'Ajouter un ami',
-            orders_waiting:    'Ordres en attente',
-            allowed_slots:     'Emplacements autorisés',
-            trade_offer:       'Offre commerciale',
-            trade_initiated:   'mise sur le marché',
-            player:            'Joueur',
-            not_home:          'Ce n\'est pas votre île !'
-        },
-        'es-es': {
-            cat_WarehouseTab1: 'Básico',
-            cat_WarehouseTab2: 'Mejorado',
-            cat_WarehouseTab3: 'Avanzado',
-            cat_WarehouseTab4: 'Experto',
-            cat_WarehouseTab5: 'Militar',
-            cat_WarehouseTab6: 'Evento',
-            cat_WarehouseTab7: 'Coleccionables',
-            cat_WarehouseTab8: 'Élite',
-            cat_Buffs:         'Potenciadores',
-            cat_Adventures:    'Aventuras',
-            cat_Buildings:     'Edificios',
-            fill_deposit:      'Añadir al depósito',
-            select_item:       'Seleccionar artículo',
-            search_placeholder:'Buscar...',
-            available:         'Disponible',
-            available_only:    'Solo disponibles',
-            include_star:      'Incluir menú Estrella',
-            star_menu:         'Estrella',
-            confirm:           'Confirmar',
-            close:             'Cerrar',
-            offer:             'Oferta',
-            cost:              'Coste',
-            loading:           'Cargando...',
-            all:               'Todo',
-            not_found:         'No se encontró nada',
-            current_selection: 'Selección actual',
-            seconds_short:     '{0} s',
-            send_delay:        'Pausa entre ofertas:',
-            catalog_ui_on:     'UI de catálogo (con búsqueda): ACTIVADA',
-            catalog_ui_off:    'UI de catálogo (con búsqueda): DESACTIVADA — entrada rápida',
-            settings:          'Ajustes',
-            lot:               'Lote',
-            friends:           'Amigos',
-            select_all:        'Seleccionar todo',
-            no_slots:          '¡No hay espacios libres!',
-            slot:              'Espacio',
-            selected:          'Seleccionado',
-            click_select:      'Clic para elegir',
-            none:              'Ninguno',
-            add_lot:           'Añadir',
-            delete:            'Eliminar',
-            send_lot:          'Enviar',
-            select:            'Seleccionar',
-            cannot_afford:     '¡Recursos insuficientes!',
-            add_friend:        'Añadir amigo',
-            orders_waiting:    'Órdenes en espera',
-            allowed_slots:     'Espacios permitidos',
-            trade_offer:       'Oferta comercial',
-            trade_initiated:   'publicada en el mercado',
-            player:            'Jugador',
-            not_home:          '¡Esta no es tu isla!'
-        },
-        'pl-pl': {
-            cat_WarehouseTab1: 'Podstawowe',
-            cat_WarehouseTab2: 'Ulepszone',
-            cat_WarehouseTab3: 'Zaawansowane',
-            cat_WarehouseTab4: 'Mistrzowskie',
-            cat_WarehouseTab5: 'Wojsko',
-            cat_WarehouseTab6: 'Wydarzenie',
-            cat_WarehouseTab7: 'Kolekcje',
-            cat_WarehouseTab8: 'Elita',
-            cat_Buffs:         'Premie',
-            cat_Adventures:    'Przygody',
-            cat_Buildings:     'Budynki',
-            fill_deposit:      'Uzupełnij złoże',
-            select_item:       'Wybierz przedmiot',
-            search_placeholder:'Szukaj...',
-            available:         'Dostępne',
-            available_only:    'Tylko dostępne',
-            include_star:      'Uwzględnij menu Gwiazdy',
-            star_menu:         'Gwiazda',
-            confirm:           'Potwierdź',
-            close:             'Zamknij',
-            offer:             'Oferta',
-            cost:              'Koszt',
-            loading:           'Ładowanie...',
-            all:               'Wszystkie',
-            not_found:         'Nic nie znaleziono',
-            current_selection: 'Aktualny wybór',
-            seconds_short:     '{0} s',
-            send_delay:        'Przerwa między ofertami:',
-            catalog_ui_on:     'Widok katalogu (z wyszukiwaniem): WŁ.',
-            catalog_ui_off:    'Widok katalogu (z wyszukiwaniem): WYŁ. — szybki wpis',
-            settings:          'Ustawienia',
-            lot:               'Partia',
-            friends:           'Znajomi',
-            select_all:        'Zaznacz wszystko',
-            no_slots:          'Brak wolnych miejsc!',
-            slot:              'Miejsce',
-            selected:          'Wybrano',
-            click_select:      'Kliknij, aby wybrać',
-            none:              'Brak',
-            add_lot:           'Dodaj',
-            delete:            'Usuń',
-            send_lot:          'Wyślij',
-            select:            'Wybierz',
-            cannot_afford:     'Za mało zasobów!',
-            add_friend:        'Dodaj znajomego',
-            orders_waiting:    'Oczekujące oferty',
-            allowed_slots:     'Dostępne miejsca',
-            trade_offer:       'Oferta handlowa',
-            trade_initiated:   'wystawiona na rynek',
-            player:            'Gracz',
-            not_home:          'To nie jest twoja strefa domowa!'
-        },
-        'pt-br': {
-            cat_WarehouseTab1: 'Básico',
-            cat_WarehouseTab2: 'Avançado',
-            cat_WarehouseTab3: 'Superior',
-            cat_WarehouseTab4: 'Perito',
-            cat_WarehouseTab5: 'Militar',
-            cat_WarehouseTab6: 'Evento',
-            cat_WarehouseTab7: 'Colecionáveis',
-            cat_WarehouseTab8: 'Elite',
-            cat_Buffs:         'Catalisadores',
-            cat_Adventures:    'Aventuras',
-            cat_Buildings:     'Edifícios',
-            fill_deposit:      'Adicionar ao depósito',
-            select_item:       'Selecionar item',
-            search_placeholder:'Buscar...',
-            available:         'Disponível',
-            available_only:    'Apenas disponíveis',
-            include_star:      'Incluir estoque do Menu Estrela',
-            star_menu:         'Estrela',
-            confirm:           'Confirmar',
-            close:             'Fechar',
-            offer:             'Oferta',
-            cost:              'Custo',
-            loading:           'Carregando...',
-            all:               'Todos',
-            not_found:         'Nada encontrado',
-            current_selection: 'Seleção atual',
-            seconds_short:     '{0} s',
-            send_delay:        'Intervalo entre ofertas:',
-            catalog_ui_on:     'Catálogo UI (com busca): ATIVADO',
-            catalog_ui_off:    'Catálogo UI (com busca): DESATIVADO — entrada rápida',
-            settings:          'Configurações',
-            lot:               'Lote',
-            friends:           'Amigos',
-            select_all:        'Selecionar tudo',
-            no_slots:          'Sem espaços livres!',
-            slot:              'Espaço',
-            selected:          'Selecionado',
-            click_select:      'Clique para selecionar',
-            none:              'Nenhum',
-            add_lot:           'Adicionar',
-            delete:            'Excluir',
-            send_lot:          'Enviar',
-            select:            'Selecionar',
-            cannot_afford:     'Recursos insuficientes!',
-            add_friend:        'Adicionar amigo',
-            orders_waiting:    'Ordens aguardando',
-            allowed_slots:     'Espaços permitidos',
-            trade_offer:       'Oferta comercial',
-            trade_initiated:   'colocada no mercado',
-            player:            'Jogador',
-            not_home:          'Esta não é sua ilha!'
-        }
-    };
-
-    try {
-        if (typeof extendBaseLang === 'function') {
-            extendBaseLang(TRANSLATIONS, 'ShortcutTrader');
-        }
-    } catch (eLang) {}
-
-    function t(id) {
-        try {
-            if (typeof getText === 'function') {
-                var v = getText(id, 'ShortcutTrader');
-                if (v && v.indexOf('RES not found') !== 0) return v;
-            }
-        } catch (e) {}
-        var lang = (typeof gameLang === 'string' && TRANSLATIONS[gameLang]) ? gameLang : 'en-uk';
-        return TRANSLATIONS[lang][id] || TRANSLATIONS['en-uk'][id] || id;
-    }
-
     // ─── Constants & Configuration ───────────────────────────────────────────
 
     var SCRIPT_CONST = {
@@ -440,10 +47,13 @@ var ShortcutTrader = (function () {
 
     // ─── Safe Localization & Format Helpers ───────────────────────────────────
 
-    function safeLoca(group, id, fallback) {
+    function safeLoca(group, id, fallback, args) {
         try {
             if (typeof loca !== 'undefined' && loca && loca.GetText) {
-                var txt = loca.GetText(group, id);
+                if (typeof loca.hasText === 'function' && !loca.hasText(group, id)) {
+                    return fallback !== undefined ? fallback : id;
+                }
+                var txt = args !== undefined ? loca.GetText(group, id, args) : loca.GetText(group, id);
                 if (txt && txt !== 'undefined' && txt.indexOf('[undefined') === -1 && txt.indexOf('[missing') === -1) {
                     return txt;
                 }
@@ -452,12 +62,18 @@ var ShortcutTrader = (function () {
         return fallback !== undefined ? fallback : id;
     }
 
+    function clientGetText(id, fallback) {
+        try {
+            if (typeof getText === 'function') {
+                var v = getText(id);
+                if (v && v.indexOf('RES not found') !== 0) return v;
+            }
+        } catch (e) {}
+        return fallback !== undefined ? fallback : id;
+    }
+
     function getCategoryLocalizedName(catKey) {
-        var translated = safeLoca("LAB", catKey, null);
-        if (translated) return translated;
-        var key = 'cat_' + catKey;
-        var fb = t(key);
-        return (fb && fb !== key) ? fb : catKey;
+        return safeLoca("LAB", catKey, catKey);
     }
 
     // Real FillDeposit_* buff names from gfx_settings (Buff name="FillDeposit_*").
@@ -548,16 +164,16 @@ var ShortcutTrader = (function () {
 
     function cleanFillDepositLabel(str) {
         var cleaned = String(str || '')
-            .replace(/\{\d+,?[A-Z]*\}/g, '')
-            .replace(/ед\.\s*ресурса/gi, '')
+            .replace(/\{\d+[^}]*\}/g, '')
+            .replace(/\u0435\u0434\.\s*\u0440\u0435\u0441\u0443\u0440\u0441\u0430/gi, '')
             .replace(/[:\s]+$/, '')
             .trim();
-        return cleaned || t('fill_deposit');
+        return cleaned || safeLoca("LAB", "DetailsDeposit", "FillDeposit");
     }
 
     function getFillDepositLocalizedName(resKey) {
         var resLoc = getItemLocalizedName(resKey, 'resource') || resKey;
-        var base = cleanFillDepositLabel(safeLoca("RES", "FillDeposit", t('fill_deposit')));
+        var base = cleanFillDepositLabel(safeLoca("RES", "FillDeposit", safeLoca("LAB", "DetailsDeposit", "FillDeposit")));
         return base + ': ' + resLoc;
     }
 
@@ -574,7 +190,7 @@ var ShortcutTrader = (function () {
                 return getFillDepositLocalizedName(resKey2);
             }
             if (name === "FillDeposit") {
-                return cleanFillDepositLabel(safeLoca("RES", "FillDeposit", t('fill_deposit')));
+                return cleanFillDepositLabel(safeLoca("RES", "FillDeposit", safeLoca("LAB", "DetailsDeposit", "FillDeposit")));
             }
             var groups = type === 'adventure' ? ['ADN', 'RES', 'SHI', 'LAB']
                 : type === 'building'  ? ['BUI', 'RES', 'SHI', 'LAB']
@@ -2042,24 +1658,24 @@ var ShortcutTrader = (function () {
                 '  <div class="modal-dialog modal-lg">' +
                 '    <div class="modal-content">' +
                 '      <div class="modal-header">' +
-                '        <button type="button" class="st-x" data-dismiss="modal" title="' + escAttr(safeLoca('LAB', 'Close', t('close'))) + '"></button>' +
-                '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + escAttr(safeLoca("LAB", "SelectTradeResources", t('select_item'))) + '</h4>' +
+                '        <button type="button" class="st-x" data-dismiss="modal" title="' + escAttr(safeLoca('LAB', 'Close', 'Close')) + '"></button>' +
+                '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + escAttr(safeLoca("LAB", "SelectTradeResources", 'SelectTradeResources')) + '</h4>' +
                 '      </div>' +
                 '      <div class="modal-body">' +
                 '        <div class="st-picker-search-bar">' +
                 '          <div class="st-psb-search">' +
-                '            <span class="st-search">' + Design.ic('SearchBtnIcon', 18, 18) + '<input type="text" id="' + MODAL_ID + '_Search" placeholder="' + escAttr(safeLoca('LAB', 'Filter', t('search_placeholder'))) + '"></span>' +
+                '            <span class="st-search">' + Design.ic('SearchBtnIcon', 18, 18) + '<input type="text" id="' + MODAL_ID + '_Search" placeholder="' + escAttr(safeLoca('LAB', 'Filter', 'Filter')) + '"></span>' +
                 '          </div>' +
                 '          <div class="st-psb-toggles">' +
-                '            <label class="st-check st-check-pill" title="' + escAttr(safeLoca("LAB", "Available", t('available_only'))) + '">' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(lbl(safeLoca("LAB", "Available", 'Available'))) + '">' +
                 '              <input type="checkbox" id="' + MODAL_ID + '_StockOnly">' +
                 '              <span class="st-check-box"></span>' +
-                '              <span class="st-check-text">' + escAttr(safeLoca("LAB", "Available", t('available'))) + '</span>' +
+                '              <span class="st-check-text">' + escAttr(lbl(safeLoca("LAB", "Available", 'Available'))) + '</span>' +
                 '            </label>' +
-                '            <label class="st-check st-check-pill" title="' + escAttr(t('include_star')) + '">' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(safeLoca("LAB", "StarMenu", 'StarMenu') + ' + ' + lbl(safeLoca("LAB", "Available", 'Available'))) + '">' +
                 '              <input type="checkbox" id="' + MODAL_ID + '_IncludeStar" checked="checked">' +
                 '              <span class="st-check-box"></span>' +
-                '              <span class="st-check-text">+ ' + escAttr(safeLoca("LAB", "StarMenu", t('star_menu'))) + '</span>' +
+                '              <span class="st-check-text">+ ' + escAttr(safeLoca("LAB", "StarMenu", 'StarMenu')) + '</span>' +
                 '            </label>' +
                 '          </div>' +
                 '        </div>' +
@@ -2072,8 +1688,8 @@ var ShortcutTrader = (function () {
                 '          <span id="' + MODAL_ID + '_PreviewName" style="display:inline-block;vertical-align:middle;color:#ffd88a;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;overflow:hidden;text-overflow:ellipsis;max-width:250px;"></span>' +
                 '        </div>' +
                 '        <div style="float:right;">' +
-                '          <button type="button" class="st-btn st-act" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled">' + Design.icon('ButtonIconAcceptLoot', 36, 20) + '<span>' + escAttr(safeLoca('LAB', 'Confirm', t('confirm'))) + '</span></button>' +
-                '          <button type="button" class="st-btn btnClose" data-dismiss="modal">' + Design.icon('Close', 20, 18) + '<span>' + escAttr(safeLoca('LAB', 'Close', t('close'))) + '</span></button>' +
+                '          <button type="button" class="st-btn st-act" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled">' + Design.icon('ButtonIconAcceptLoot', 36, 20) + '<span>' + escAttr(safeLoca('LAB', 'OK', 'OK')) + '</span></button>' +
+                '          <button type="button" class="st-btn btnClose" data-dismiss="modal">' + Design.icon('Close', 20, 18) + '<span>' + escAttr(safeLoca('LAB', 'Close', 'Close')) + '</span></button>' +
                 '        </div>' +
                 '        <div style="clear:both;"></div>' +
                 '      </div>' +
@@ -2186,8 +1802,8 @@ var ShortcutTrader = (function () {
             $('#' + MODAL_ID + '_Search').val('');
 
             var titleText = targetSlot === 'offer'
-                ? safeLoca("QUL", "DaiTheProposal", t('offer'))
-                : safeLoca("LAB", "Cost", t('cost'));
+                ? safeLoca("QUL", "DaiTheProposal", 'Offer')
+                : safeLoca("LAB", "Cost", 'Cost');
             $('#' + MODAL_ID + '_Title').html(Design.icon('StarMenuTabIconAll', 34, 34, 'st-ti') + escAttr(titleText));
             Design.flushIcons();
 
@@ -2196,7 +1812,7 @@ var ShortcutTrader = (function () {
             $('#' + MODAL_ID + '_PreviewIcon').empty();
             $('#' + MODAL_ID + '_PreviewName')
                 .css({ color: '#c4a675', fontStyle: 'italic' })
-                .text(safeLoca("LAB", "SelectTradeResources", t('select_item')))
+                .text(safeLoca("LAB", "SelectTradeResources", 'SelectTradeResources'))
                 .removeAttr('title')
                 .removeAttr('data-st-tip');
             $('#' + MODAL_ID + '_PreviewBar').show();
@@ -2216,8 +1832,7 @@ var ShortcutTrader = (function () {
                 refreshStock();
                 renderGrid();
             } else {
-                $('#' + MODAL_ID + '_Grid').html('<div style="text-align:center;padding:25px;color:#8a7050;">' +
-                    escAttr(safeLoca("LAB", "Loading", t('loading'))) + '</div>');
+                $('#' + MODAL_ID + '_Grid').html('<div style="text-align:center;padding:25px;color:#8a7050;">...</div>');
                 setTimeout(function () {
                     if (buildJob !== _buildJob) return;
                     renderGrid();
@@ -2232,7 +1847,7 @@ var ShortcutTrader = (function () {
             var categories = GameDataSource.getResourceList();
             var tabsHtml   = [];
 
-            var allLabel = safeLoca("LAB", "All", t('all'));
+            var allLabel = safeLoca("LAB", "All", 'All');
             tabsHtml.push('<span class="st-picker-tab' + (_curCategory === 'ALL' ? ' active' : '') + '" data-cat="ALL">' + allLabel + '</span>');
 
             for (var c = 0; c < categories.length; c++) {
@@ -2307,7 +1922,7 @@ var ShortcutTrader = (function () {
                 }
             }
             html.push('<div class="st-picker-empty" style="display:none;text-align:center;padding:25px;color:#8a7050;">' +
-                escAttr(safeLoca("LAB", "NotFound", t('not_found'))) + '</div>');
+                escAttr(clientGetText('NoData', 'No data found!')) + '</div>');
 
             grid.innerHTML = html.join('');
             var nodes = grid.children;
@@ -2746,7 +2361,7 @@ var ShortcutTrader = (function () {
             if (!$t.length) return;
             var h = Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 34, 34, 'st-ti') + escAttr(SCRIPT_CONST.NAME);
             if (templateName) {
-                h += '<span class="st-tag" title="' + escAttr(safeLoca('LAB', 'AvatarCurrentSelection', t('current_selection'))) + '">' +
+                h += '<span class="st-tag" title="' + escAttr(safeLoca('LAB', 'AvatarCurrentSelection', 'AvatarCurrentSelection')) + '">' +
                      Design.icon('ChangeLogIcon', 18, 18) + escAttr(templateName) + '</span>';
             }
             $t.html(h);
@@ -2760,8 +2375,8 @@ var ShortcutTrader = (function () {
         function isSettingsOpen() { return _showSettings; }
 
         function secondsText(ms) {
-            var n = ms / 1000, p = String(safeLoca('FOR', 'SecondsShort', t('seconds_short')));
-            return p.indexOf('{0}') >= 0 ? p.replace('{0}', n) : n + ' ' + p;
+            var n = ms / 1000, p = String(safeLoca('FOR', 'SecondsShort', n + 's', [n]));
+            return p.indexOf('{0}') >= 0 ? p.replace('{0}', n) : p;
         }
 
         function renderSettings() {
@@ -2775,7 +2390,7 @@ var ShortcutTrader = (function () {
                     (i === SEND_DELAYS.length - 1 ? ' st-last' : '') + (cur === SEND_DELAYS[i] ? ' st-act' : '') +
                     '" data-v="' + SEND_DELAYS[i] + '">' + escAttr(secondsText(SEND_DELAYS[i])) + '</span>';
             }
-            $w.html('<div class="st-set"><div class="st-sg"><span class="st-sl">' + escAttr(t('send_delay')) + '</span>' +
+            $w.html('<div class="st-set"><div class="st-sg"><span class="st-sl">' + escAttr(lbl(safeLoca('LAB', 'DuplicatedBuildingsBonus', 'Speed')) + ':') + '</span>' +
                 '<span class="st-segs">' + seg + '</span></div></div>');
         }
 
@@ -2788,7 +2403,7 @@ var ShortcutTrader = (function () {
         function renderHeader() {
             var isMarket  = SettingsService.isMarketModeON();
             var marketLbl = safeLoca('LAB', 'Marketplace', 'Marketplace');
-            var friendLbl = safeLoca('LAB', 'Friends', t('friends'));
+            var friendLbl = safeLoca('LAB', 'Friends', 'Friends');
 
             // Market / friends as a segmented switch (Buff Manager settings look).
             var modeSwitch =
@@ -2803,8 +2418,9 @@ var ShortcutTrader = (function () {
 
             var isClassic = SettingsService.isClassicInput();
             var richIcon  = Design.icon(['StarMenuTabIconAll', 'SearchBtnIcon', 'ButtonIconMagnifier'], 20, 20) || '<span>&#8862;</span>';
-            var modeTitleRich  = t('catalog_ui_on');
-            var modeTitleQuick = t('catalog_ui_off');
+            var catalogHint    = safeLoca('LAB', 'SelectTradeResources', '') + ' (' + safeLoca('LAB', 'Search', 'Search') + '): ';
+            var modeTitleRich  = catalogHint + safeLoca('LAB', 'YES', 'YES');
+            var modeTitleQuick = catalogHint + safeLoca('LAB', 'NO', 'NO');
             var inputModeSwitch =
                 '<button type="button" class="st-btn st-sm st-icon' + (!isClassic ? ' active' : '') + '" id="' + UIMap.ids.modeRichBtn + '"' +
                 ' data-title-on="' + escAttr(modeTitleRich) + '" data-title-off="' + escAttr(modeTitleQuick) + '"' +
@@ -2812,7 +2428,7 @@ var ShortcutTrader = (function () {
 
             var settingsBtn =
                 '<button type="button" class="st-btn st-sm st-icon FT_SettingsBtn' + (isSettingsOpen() ? ' active' : '') + '"' +
-                ' title="' + escAttr(safeLoca('LAB', 'ToggleOptionsPanel', t('settings'))) + '">' +
+                ' title="' + escAttr(safeLoca('LAB', 'ToggleOptionsPanel', 'Settings')) + '">' +
                 (Design.icon('OptionsButtonOptions', 22, 22) || '<span>&#9881;</span>') + '</button>';
 
             // Info bar: mode switch and slot status on the left, input mode on the right.
@@ -2826,12 +2442,12 @@ var ShortcutTrader = (function () {
                 '</div>';
 
             var tableHeadHtml = createTableRow([
-                [4, safeLoca('QUL', 'DaiTheProposal', t('offer'))],
-                [4, safeLoca('LAB', 'Cost', t('cost'))],
-                [2, '<span id="tableHeader">' + escAttr(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? t('lot') : t('friends'))) + '</span>'],
-                [2, '<label class="st-check st-check-all" title="' + escAttr(safeLoca('TOT', 'SelectAllTip', t('select_all'))) + '">' +
+                [4, safeLoca('QUL', 'DaiTheProposal', 'Offer')],
+                [4, safeLoca('LAB', 'Cost', 'Cost')],
+                [2, '<span id="tableHeader">' + escAttr(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? 'Lot' : 'Friends')) + '</span>'],
+                [2, '<label class="st-check st-check-all" title="' + escAttr(safeLoca('TOT', 'SelectAllTip', '')) + '">' +
                     '<input type="checkbox" class="FT_SelectAllChk"><span class="st-check-box"></span>' +
-                    '<span class="st-check-text">' + escAttr(safeLoca('LAB', 'SelectAll', t('select_all'))) + '</span></label>']
+                    '<span class="st-check-text">' + escAttr(safeLoca('LAB', 'Select', 'Select') + ' ' + safeLoca('LAB', 'All', 'All')) + '</span></label>']
             ], true);
 
             var $modal = $('#' + UIMap.ids.modalData);
@@ -2880,21 +2496,21 @@ var ShortcutTrader = (function () {
 
         function renderFooter() {
             var $footer = $('#' + UIMap.ids.modal).find('.modal-footer');
-            var sendTxt = getText('btn_submit');
+            var sendTxt = clientGetText('btn_submit', safeLoca('LAB', 'Trade', 'Send'));
 
             // Buff Manager footer: templates on the left, actions on the right.
             $footer.html(
                 '<div class="st-fl">' +
                 Design.btn(UIMap.classes.saveTemplateBtn, 'IconMailWrite', 24, 24,
-                    safeLoca('LAB', 'Save', getText('save_template')), getText('save_template')) +
+                    safeLoca('LAB', 'Save', clientGetText('save_template')), clientGetText('save_template')) +
                 Design.btn(UIMap.classes.loadTemplateBtn, 'ChangeLogIcon', 24, 23,
-                    safeLoca('LAB', 'Select', getText('load_template')), getText('load_template')) +
+                    safeLoca('LAB', 'Select', clientGetText('load_template')), clientGetText('load_template')) +
                 '</div>' +
                 '<div class="st-frt">' +
-                Design.btn(UIMap.classes.resetBtn, 'ButtonIconThrowAway', 24, 23, getText('btn_reset')) +
+                Design.btn(UIMap.classes.resetBtn, 'ButtonIconThrowAway', 24, 23, clientGetText('btn_reset')) +
                 Design.btn(UIMap.classes.selectAllBtn + ' st-act', 'ButtonIconAcceptLoot', 36, 20, sendTxt,
-                    sendTxt + ' ' + safeLoca('LAB', 'SelectedResource', t('selected')), '<span class="st-badge">0</span>') +
-                Design.btn('btnClose', 'Close', 20, 18, safeLoca('LAB', 'Close', t('close')), '', '', 'data-dismiss="modal"') +
+                    sendTxt + ' ' + lbl(safeLoca('LAB', 'SelectedResource', '')), '<span class="st-badge">0</span>') +
+                Design.btn('btnClose', 'Close', 20, 18, safeLoca('LAB', 'Close', 'Close'), '', '', 'data-dismiss="modal"') +
                 '</div>'
             );
             Design.flushIcons();
@@ -2923,7 +2539,7 @@ var ShortcutTrader = (function () {
             var isMarket = SettingsService.isMarketModeON();
             $('#' + UIMap.ids.modeMarketBtn).toggleClass('st-act', isMarket);
             $('#' + UIMap.ids.modeFriendBtn).toggleClass('st-act', !isMarket);
-            $('#tableHeader').text(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? t('lot') : t('friends')));
+            $('#tableHeader').text(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? 'Lot' : 'Friends'));
         }
 
         function renderSlotInfo(remaining) {
@@ -2937,13 +2553,13 @@ var ShortcutTrader = (function () {
             var used      = total - remaining;
             var cls  = remaining === 0 ? 'st-bad' : remaining <= 2 ? 'st-warn' : 'st-good';
             var warn = remaining === 0
-                ? ' <span class="st-bad">&#9888; ' + escAttr(safeLoca('LAB', 'NoSlots', t('no_slots'))) + '</span>'
-                : ' <span class="st-dim">(' + escAttr(lbl(safeLoca('LAB', 'Available', t('available')))) + ': ' + remaining + ')</span>';
+                ? ' <span class="st-bad">&#9888; ' + escAttr(safeLoca('LAB', 'NoSlots', 'NoSlots')) + '</span>'
+                : ' <span class="st-dim">(' + escAttr(lbl(safeLoca('LAB', 'Available', 'Available'))) + ': ' + remaining + ')</span>';
 
             $('#' + UIMap.ids.slotInfo)
                 .show()
                 .html(Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 20, 18) +
-                    escAttr(lbl(safeLoca('LAB', 'Slot', t('slot')))) + ': <b class="' + cls + '">' + used + ' / ' + total + '</b>' + warn);
+                    escAttr(lbl(safeLoca('LAB', 'Slot', 'Slot'))) + ': <b class="' + cls + '">' + used + ' / ' + total + '</b>' + warn);
             Design.flushIcons();
         }
 
@@ -2991,7 +2607,7 @@ var ShortcutTrader = (function () {
 
             $counter.html(
                 Design.icon('CheckMarkYellow', 18, 18) +
-                escAttr(lbl(t('selected'))) + ': <b' + (cls ? ' class="' + cls + '"' : '') + '>' +
+                escAttr(lbl(safeLoca('LAB', 'SelectedResource', 'Selected'))) + ': <b' + (cls ? ' class="' + cls + '"' : '') + '>' +
                 checked + ' / ' + remaining + '</b>'
             );
             Design.flushIcons();
@@ -3036,7 +2652,7 @@ var ShortcutTrader = (function () {
             });
             if (items.length > 5) {
                 $menu.append('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                    escAttr(safeLoca("LAB", "Filter", t('search_placeholder'))) + '"></div>');
+                    escAttr(safeLoca("LAB", "Filter", 'Filter')) + '"></div>');
             }
 
             for (var j = 0; j < items.length; j++) {
@@ -3088,7 +2704,7 @@ var ShortcutTrader = (function () {
                 var offerSlotBtn  = $('<div>', {
                     id:        UIMap.ids.offerSlotBtn,
                     'class':   'st-slot-btn st-btn st-sm st-icon',
-                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')',
+                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", 'Select') + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedOfferRes, null, '20px')
                 });
@@ -3098,7 +2714,7 @@ var ShortcutTrader = (function () {
                 var costSlotBtn  = $('<div>', {
                     id:        UIMap.ids.costSlotBtn,
                     'class':   'st-slot-btn st-btn st-sm st-icon',
-                    title:     costItemName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')',
+                    title:     costItemName + ' (' + safeLoca("LAB", "Select", 'Select') + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedCostRes, null, '20px')
                 });
@@ -3117,7 +2733,7 @@ var ShortcutTrader = (function () {
                     friendItems.push({ value: friends[f].id, label: friends[f].name });
                 }
                 if (!friendItems.length) {
-                    friendItems.push({ value: 0, label: safeLoca("LAB", "None", t('none')) });
+                    friendItems.push({ value: 0, label: safeLoca("LAB", "GuildQuestNone", safeLoca("LAB", "NO", 'None')) });
                 }
                 targetDropdown = createSettlersDropdown(UIMap.ids.friendSelector(mode), friendItems, '140px');
             } else {
@@ -3137,7 +2753,7 @@ var ShortcutTrader = (function () {
             var addBtn = $('<div>', {
                 id:        UIMap.classes.addTradeBtn,
                 'class':   UIMap.classes.addTradeBtn + ' st-add-btn st-btn st-sm st-icon',
-                title:     safeLoca("LAB", "Add", t('add_lot')),
+                title:     safeLoca("LAB", "TradeOfferAdd", safeLoca("LAB", "OK", 'Add')),
                 html:      addBtnImg
             });
 
@@ -3161,18 +2777,18 @@ var ShortcutTrader = (function () {
             var delBtn = $('<div>', {
                 'class':      UIMap.classes.deleteTrade + ' st-del',
                 'data-index': index,
-                title:        safeLoca('LAB', 'Delete', t('delete')),
+                title:        safeLoca('LAB', 'Delete', 'Delete'),
                 html:         Design.has('Close') ? '' : getItemIconTag('Close', null, '20px')
             });
 
             var sendBtn = $('<div>', {
                 'class':      UIMap.classes.sendTrade + ' st-ico-btn',
                 'data-index': index,
-                title:        safeLoca('LAB', 'Trade', t('send_lot')),
+                title:        safeLoca('LAB', 'Trade', 'Trade'),
                 html:         Design.icon('Trade', 24, 22) || getItemIconTag('Trade', null, '22px')
             });
 
-            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca('LAB', 'Select', t('select')) })
+            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca('LAB', 'Select', 'Select') })
                 .append($('<input>', {
                     type:         'checkbox',
                     'class':      UIMap.classes.selectTrade,
@@ -3209,7 +2825,7 @@ var ShortcutTrader = (function () {
             var optHtml = [], menuHtml = [];
             var selLabel = '', firstLabel = '';
             menuHtml.push('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                escAttr(safeLoca("LAB", "Filter", t('search_placeholder'))) + '"></div>');
+                escAttr(safeLoca("LAB", "Filter", 'Filter')) + '"></div>');
             for (var c = 0; c < categories.length; c++) {
                 var cat = categories[c];
                 optHtml.push('<optgroup label="' + escAttr(cat.localizedCategoryName) + '">');
@@ -3292,7 +2908,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.offerSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", 'Select') + ')');
                     }, _selectedOfferRes);
                 })
                 .off('click', '#' + UIMap.ids.costSlotBtn)
@@ -3303,7 +2919,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.costSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", 'Select') + ')');
                     }, _selectedCostRes);
                 })
                 .off('click', '#' + UIMap.ids.modeRichBtn)
@@ -3979,25 +3595,25 @@ var ShortcutTrader = (function () {
 
     var TradeNotify = {
         alertCannotAfford: function () {
-            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', t('cannot_afford')));
+            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', 'CannotAffordSendTrade'));
         },
         alertAddFriend: function () {
-            game.showAlert(safeLoca('QUL', 'SocialMedium8', t('friends')) + ' ' + safeLoca('LAB', 'AddFriend', t('add_friend')));
+            game.showAlert(safeLoca('LAB', 'Friends', 'Friends') + ': ' + safeLoca('LAB', 'AddFriend', 'AddFriend'));
         },
         alertNoSlots: function () {
-            game.showAlert(safeLoca('LAB', 'NoSlots', t('no_slots')));
+            game.showAlert(safeLoca('LAB', 'NoSlots', 'NoSlots'));
         },
         alertSlotsTrimmed: function (req, allowed) {
             game.showAlert(
-                safeLoca('LAB', 'OrdersWaiting', t('orders_waiting')) + ': ' + req + '. ' +
-                safeLoca('LAB', 'RemainingItemsPerPlayer', t('allowed_slots')) + ': ' + allowed
+                safeLoca('LAB', 'OrdersWaiting', String(req), [req]) + ' ' +
+                safeLoca('LAB', 'RemainingItemsPerPlayer', String(allowed), [allowed])
             );
         },
         showSuccess: function (trade, success, total) {
-            var msg = safeLoca('LAB', 'TradeOffer', t('trade_offer')) + ' ';
+            var msg = safeLoca('LAB', 'TradeOffer', 'TradeOffer') + ' ';
             msg += trade.userId === 0
-                ? safeLoca('MES', 'TradeInitiated', t('trade_initiated'))
-                : safeLoca('LAB', 'User', t('player')) + ': ' + trade.UserName;
+                ? safeLoca('MES', 'TradeInitiated', 'TradeInitiated')
+                : safeLoca('LAB', 'User', 'User') + ': ' + trade.UserName;
             msg += ' (' + success + '/' + total + ')';
             game.showAlert(msg);
         }
@@ -4008,9 +3624,7 @@ var ShortcutTrader = (function () {
     function OpenShortCutTraderModal() {
         try {
             if (!game.gi.isOnHomzone()) {
-                var notHomeMsg = (typeof getText === 'function' ? getText('not_home', null) : '');
-                if (!notHomeMsg || notHomeMsg.indexOf('RES not found') === 0) notHomeMsg = t('not_home');
-                game.showAlert(notHomeMsg);
+                game.showAlert(clientGetText('not_home', 'Not home'));
                 return;
             }
 
@@ -4031,7 +3645,7 @@ var ShortcutTrader = (function () {
             $head.children('a').remove();
             $head.find('.templateFile').remove();
             $head.append('<button type="button" class="st-x" data-dismiss="modal" title="' +
-                escAttr(safeLoca('LAB', 'Close', t('close'))) + '"></button>');
+                escAttr(safeLoca('LAB', 'Close', 'Close')) + '"></button>');
             UIRenderer.renderTitle('');
 
             buildTemplates = new SaveLoadTemplate('short_trade', function (data, name) {
