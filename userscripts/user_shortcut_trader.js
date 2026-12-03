@@ -1,9 +1,9 @@
-// Gunpowder fix gpfix-1: separate resource/adventure IDs; cached typed icon lookup.
 var ShortcutTrader = (function () {
 
     // Clean up any stale injected styles or modal nodes from previous reloads
     try {
         $('#FT_TraderSettlersStyle').remove();
+        $('#FT_TraderSettlersIcons').remove();
         $('#FT_FriendTraderModal').remove();
         $('#FT_ItemPickerModal').remove();
     } catch (e) {}
@@ -47,35 +47,33 @@ var ShortcutTrader = (function () {
 
     // ─── Safe Localization & Format Helpers ───────────────────────────────────
 
-    function safeLoca(group, id, fallback) {
+    function safeLoca(group, id, fallback, args) {
         try {
             if (typeof loca !== 'undefined' && loca && loca.GetText) {
-                var t = loca.GetText(group, id);
-                if (t && t.indexOf('[undefined') === -1 && t.indexOf('[missing') === -1) {
-                    return t;
+                if (typeof loca.hasText === 'function' && !loca.hasText(group, id)) {
+                    return fallback !== undefined ? fallback : id;
+                }
+                var txt = args !== undefined ? loca.GetText(group, id, args) : loca.GetText(group, id);
+                if (txt && txt !== 'undefined' && txt.indexOf('[undefined') === -1 && txt.indexOf('[missing') === -1) {
+                    return txt;
                 }
             }
         } catch (e) {}
         return fallback !== undefined ? fallback : id;
     }
 
+    function clientGetText(id, fallback) {
+        try {
+            if (typeof getText === 'function') {
+                var v = getText(id);
+                if (v && v.indexOf('RES not found') !== 0) return v;
+            }
+        } catch (e) {}
+        return fallback !== undefined ? fallback : id;
+    }
+
     function getCategoryLocalizedName(catKey) {
-        var translated = safeLoca("LAB", catKey, null);
-        if (translated) return translated;
-        var fallbacks = {
-            'WarehouseTab1': 'Базовые',
-            'WarehouseTab2': 'Улучшенные',
-            'WarehouseTab3': 'Усовершенствованные',
-            'WarehouseTab4': 'Искусные',
-            'WarehouseTab5': 'Войска',
-            'WarehouseTab6': 'Событие',
-            'WarehouseTab7': 'Коллекции',
-            'WarehouseTab8': 'Элита',
-            'Buffs':         'Усилители',
-            'Adventures':    'Приключения',
-            'Buildings':     'Здания'
-        };
-        return fallbacks[catKey] || catKey;
+        return safeLoca("LAB", catKey, catKey);
     }
 
     // Real FillDeposit_* buff names from gfx_settings (Buff name="FillDeposit_*").
@@ -164,25 +162,18 @@ var ShortcutTrader = (function () {
         sp('left', Math.round(left - o.left) + 'px');
     }
 
-    function getNativeIcon(names, size) {
-        if (typeof assets === 'undefined' || !assets || !assets.GetBitmapData) return '';
-        for (var i = 0; i < names.length; i++) {
-            try {
-                var bd = assets.GetBitmapData(names[i]);
-                if (isValidBitmap(bd)) return safeGetImage(bd, size);
-            } catch (e) {}
-        }
-        return '';
+    function cleanFillDepositLabel(str) {
+        var cleaned = String(str || '')
+            .replace(/\{\d+[^}]*\}/g, '')
+            .replace(/\u0435\u0434\.\s*\u0440\u0435\u0441\u0443\u0440\u0441\u0430/gi, '')
+            .replace(/[:\s]+$/, '')
+            .trim();
+        return cleaned || safeLoca("LAB", "DetailsDeposit", "FillDeposit");
     }
 
     function getFillDepositLocalizedName(resKey) {
         var resLoc = getItemLocalizedName(resKey, 'resource') || resKey;
-        var base = safeLoca("RES", "FillDeposit", "Добавить к залежи");
-        base = base.replace(/\{\d+,?[A-Z]*\}/g, '')
-            .replace(/ед\.\s*ресурса/gi, '')
-            .replace(/[:\s]+$/, '')
-            .trim();
-        if (!base) base = "Добавить к залежи";
+        var base = cleanFillDepositLabel(safeLoca("RES", "FillDeposit", safeLoca("LAB", "DetailsDeposit", "FillDeposit")));
         return base + ': ' + resLoc;
     }
 
@@ -199,8 +190,7 @@ var ShortcutTrader = (function () {
                 return getFillDepositLocalizedName(resKey2);
             }
             if (name === "FillDeposit") {
-                var baseFill = safeLoca("RES", "FillDeposit", "Добавить к залежи");
-                return baseFill.replace(/\{\d+,?[A-Z]*\}/g, '').replace(/ед\.\s*ресурса/gi, '').replace(/[:\s]+$/, '').trim();
+                return cleanFillDepositLabel(safeLoca("RES", "FillDeposit", safeLoca("LAB", "DetailsDeposit", "FillDeposit")));
             }
             var groups = type === 'adventure' ? ['ADN', 'RES', 'SHI', 'LAB']
                 : type === 'building'  ? ['BUI', 'RES', 'SHI', 'LAB']
@@ -565,568 +555,602 @@ var ShortcutTrader = (function () {
         return (n >= 1 && n <= 4) ? (n + '/4') : String(input);
     }
 
-    // ─── Style Manager ────────────────────────────────────────────────────────
+    // Loca label without its own trailing colon (callers add their own).
+    function lbl(t) {
+        t = String(t === undefined || t === null ? '' : t);
+        while (t.length && (t.charAt(t.length - 1) === ':' || t.charAt(t.length - 1) === ' ')) t = t.slice(0, -1);
+        return t;
+    }
 
-    var StyleManager = (function () {
+    // ─── Design Kit (Buff Manager look) ───────────────────────────────────────
+    // Game textures for buttons, the client's native checkbox bitmaps, window
+    // icons and own tooltips (the HTML layer shows no native ones). Everything is
+    // scoped to the trader windows, which carry the .st-ui class.
+
+    var Design = (function () {
         var STYLE_ID = 'FT_TraderSettlersStyle';
+        var ICONS_ID = 'FT_TraderSettlersIcons';
+        var P = '.st-ui ';
+        var M = '#FT_FriendTraderModal ';
+        var K = '#FT_ItemPickerModal ';
+        var F = 'font-family:Arial,Helvetica,sans-serif;';
+        var _uri = {}, _icls = {}, _icss = [], _iseq = 0, _flushTimer = null;
+        var _tip = null;
 
-        function inject() {
-            try { $('#' + STYLE_ID).remove(); } catch (e) {}
+        function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
-            var css =
-                    '/* Header top spacing: pushes title and info icon down by 20px */' +
-                    '#FT_FriendTraderModal .modal-header {' +
-                    '  padding-top: 25px !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .modal-header a, ' +
-                    '#FT_FriendTraderModal .modal-header .modal-title {' +
-                    '  vertical-align: middle !important;' +
-                    '}' +
-                    '/* Settlers-styled Inputs & Selects */' +
-                    '#FT_FriendTraderModal input[type="number"], ' +
-                    '#FT_FriendTraderModal input[type="text"], ' +
-                    '#FT_FriendTraderModal select, ' +
-                    '#FT_FriendTraderModal .form-control, ' +
-                    '#FT_ItemPickerModal input[type="text"], ' +
-                    '#FT_ItemPickerModal .form-control {' +
-                    '  color-scheme: dark !important;' +
-                    '  background-color: #1a1209 !important;' +
-                    '  background-image: linear-gradient(180deg, #22160c 0%, #150d06 100%) !important;' +
-                    '  color: #f7e2be !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                    '  padding: 2px 6px !important;' +
-                    '  height: 26px !important;' +
-                    '  font-size: 12px !important;' +
-                    '  font-weight: 600 !important;' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal select option, ' +
-                    '#FT_FriendTraderModal select optgroup {' +
-                    '  background-color: #1a1209 !important;' +
-                    '  color: #f7e2be !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal input:focus, ' +
-                    '#FT_FriendTraderModal select:focus, ' +
-                    '#FT_ItemPickerModal input:focus {' +
-                    '  border-color: #d4a34b !important;' +
-                    '  box-shadow: 0 0 6px rgba(212,163,75,0.7), inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                    '  outline: none !important;' +
-                    '}' +
-                    '/* Custom Settlers Dropdown */' +
-                    '.st-select-wrapper {' +
-                    '  position: relative !important;' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '}' +
-                    '.st-select-trigger {' +
-                    '  display: block !important;' +
-                    '  width: 100% !important;' +
-                    '  height: 26px !important;' +
-                    '  line-height: 20px !important;' +
-                    '  padding: 2px 20px 2px 7px !important;' +
-                    '  background-color: #1a1209 !important;' +
-                    '  background-image: linear-gradient(180deg, #22160c 0%, #150d06 100%) !important;' +
-                    '  color: #f7e2be !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                    '  cursor: pointer !important;' +
-                    '  user-select: none !important;' +
-                    '  font-size: 12px !important;' +
-                    '  font-weight: 600 !important;' +
-                    '  white-space: nowrap !important;' +
-                    '  overflow: hidden !important;' +
-                    '  text-overflow: ellipsis !important;' +
-                    '  position: relative !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '}' +
-                    '.st-select-trigger:hover, ' +
-                    '.st-select-trigger:focus {' +
-                    '  border-color: #d4a34b !important;' +
-                    '  box-shadow: 0 0 6px rgba(212,163,75,0.7), inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                    '}' +
-                    '.st-select-label {' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  overflow: hidden !important;' +
-                    '  text-overflow: ellipsis !important;' +
-                    '  white-space: nowrap !important;' +
-                    '  max-width: 85% !important;' +
-                    '  color: #f7e2be !important;' +
-                    '}' +
-                    '.st-select-arrow {' +
-                    '  position: absolute !important;' +
-                    '  right: 6px !important;' +
-                    '  top: 50% !important;' +
-                    '  margin-top: -6px !important;' +
-                    '  font-size: 8px !important;' +
-                    '  color: #d4a34b !important;' +
-                    '  pointer-events: none !important;' +
-                    '  line-height: 12px !important;' +
-                    '  user-select: none !important;' +
-                    '}' +
-                    '.st-select-menu {' +
-                    '  display: none;' +
-                    '  position: absolute !important;' +
-                    '  top: 100% !important;' +
-                    '  left: 0 !important;' +
-                    '  right: 0 !important;' +
-                    '  z-index: 1070 !important;' +
-                    '  margin-top: 2px !important;' +
-                    '  max-height: 180px !important;' +
-                    '  overflow-y: auto !important;' +
-                    '  overflow-x: hidden !important;' +
-                    '  background-color: #1a1209 !important;' +
-                    '  background-image: none !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  box-shadow: 0 3px 6px rgba(0,0,0,0.8) !important;' +
-                    '  padding: 2px 0 !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '}' +
-                    '.st-select-option {' +
-                    '  padding: 4px 8px !important;' +
-                    '  font-size: 12px !important;' +
-                    '  font-weight: 600 !important;' +
-                    '  color: #f7e2be !important;' +
-                    '  cursor: pointer !important;' +
-                    '  white-space: nowrap !important;' +
-                    '  overflow: hidden !important;' +
-                    '  text-overflow: ellipsis !important;' +
-                    '  user-select: none !important;' +
-                    '  transition: background 0.12s, color 0.12s !important;' +
-                    '}' +
-                    '.st-select-option:hover {' +
-                    '  background-color: rgba(212, 163, 75, 0.35) !important;' +
-                    '  color: #ffffff !important;' +
-                    '}' +
-                    '.st-select-option.selected {' +
-                    '  background-color: #5a3d1c !important;' +
-                    '  color: #ffd88a !important;' +
-                    '  font-weight: bold !important;' +
-                    '}' +
-                    '/* Add Row Bootstrap Layout */' +
-                    '#FT_FriendTraderModal .FT_AddRowContainer .row, ' +
-                    '#FT_FriendTraderModal .FT_AddRowContainer .row > div {' +
-                    '  overflow: visible !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_AddRowContainer .row {' +
-                    '  background: rgba(0, 0, 0, 0.15) !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  margin: 2px 0 5px 0 !important;' +
-                    '  padding: 3px 0 !important;' +
-                    '  min-height: 32px !important;' +
-                    '  line-height: 26px !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_AddRowContainer .row > div {' +
-                    '  vertical-align: middle !important;' +
-                    '  padding: 0 4px !important;' +
-                    '}' +
-                    '.st-slot-box {' +
-                    '  display: inline-block !important;' +
-                    '  white-space: nowrap !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  background: rgba(0,0,0,0.08) !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  padding: 2px 4px !important;' +
-                    '}' +
-                    '.st-res-menu { right: auto !important; width: 270px !important; max-height: 320px !important; }' +
-                    '.st-select-search-wrap { position: -webkit-sticky; position: sticky; top: 0; z-index: 2; padding: 4px 6px !important; background: #1a1209 !important; border-bottom: 1px solid #5a3d1c !important; }' +
-                    '#FT_FriendTraderModal input.st-select-search { display: block !important; width: 100% !important; height: 24px !important; box-sizing: border-box !important; padding: 2px 7px !important; background: #0e0904 !important; color: #f7e2be !important; border: 1px solid #7c5828 !important; border-radius: 3px !important; font-size: 12px !important; outline: none !important; box-shadow: inset 0 1px 2px rgba(0,0,0,0.9) !important; }' +
-                    '#FT_FriendTraderModal input.st-select-search:focus { border-color: #d4a34b !important; box-shadow: 0 0 5px rgba(212,163,75,0.6), inset 0 1px 2px rgba(0,0,0,0.9) !important; }' +
-                    '.st-select-group { padding: 6px 8px 3px 8px !important; font-size: 11px !important; font-weight: bold !important; color: #d4a34b !important; text-transform: uppercase; letter-spacing: 0.5px; border-top: 1px solid rgba(124,88,40,0.5) !important; cursor: default !important; -webkit-user-select: none !important; user-select: none !important; }' +
-                    '.st-slot-btn {' +
-                    '  width: 26px !important;' +
-                    '  height: 26px !important;' +
-                    '  background: linear-gradient(180deg, #382515 0%, #1f140a 100%) !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  cursor: pointer !important;' +
-                    '  box-shadow: 0 2px 4px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.15) !important;' +
-                    '  padding: 0 !important;' +
-                    '  margin: 0 !important;' +
-                    '  text-align: center !important;' +
-                    '  user-select: none !important;' +
-                    '}' +
-                    '.st-slot-btn:hover {' +
-                    '  border-color: #f0c36d !important;' +
-                    '  box-shadow: 0 0 6px rgba(240,195,109,0.7) !important;' +
-                    '}' +
-                    '.st-slot-btn img {' +
-                    '  width: 20px !important;' +
-                    '  height: 20px !important;' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  margin-top: 2px !important;' +
-                    '  object-fit: contain !important;' +
-                    '  pointer-events: none !important;' +
-                    '}' +
-                    '.st-add-btn {' +
-                    '  width: 26px !important;' +
-                    '  height: 26px !important;' +
-                    '  background: linear-gradient(180deg, #3d6b2c 0%, #204014 100%) !important;' +
-                    '  border: 1px solid #579848 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  display: inline-block !important;' +
-                    '  display: -webkit-inline-box !important;' +
-                    '  display: inline-flex !important;' +
-                    '  -webkit-box-pack: center !important;' +
-                    '  -webkit-box-align: center !important;' +
-                    '  align-items: center !important;' +
-                    '  justify-content: center !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  text-align: center !important;' +
-                    '  line-height: 24px !important;' +
-                    '  cursor: pointer !important;' +
-                    '  box-shadow: 0 2px 4px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2) !important;' +
-                    '  padding: 0 !important;' +
-                    '  margin: 0 !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '}' +
-                    '.st-add-btn:hover {' +
-                    '  border-color: #8ce65a !important;' +
-                    '  box-shadow: 0 0 8px rgba(140,230,90,0.6) !important;' +
-                    '  transform: scale(1.05) !important;' +
-                    '}' +
-                    '.st-add-btn img {' +
-                    '  width: 18px !important;' +
-                    '  height: 18px !important;' +
-                    '  display: block !important;' +
-                    '  margin: 0 auto !important;' +
-                    '  object-fit: contain !important;' +
-                    '  pointer-events: none !important;' +
-                    '}' +
-                    '.st-add-btn span {' +
-                    '  display: inline-block !important;' +
-                    '  margin: 0 auto !important;' +
-                    '  line-height: 24px !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  text-align: center !important;' +
-                    '}' +
-                    '/* Beautiful & Compact Trades List */' +
-                    '#FT_FriendTraderModal .tblHeader > div, ' +
-                    '#FT_FriendTraderModal .row.tblHeader > div {' +
-                    '  background: #B2A589 !important;' +
-                    '  color: #000 !important;' +
-                    '  font-weight: bold !important;' +
-                    '  padding: 3px 6px !important;' +
-                    '  font-size: 11px !important;' +
-                    '  border: none !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_Trades .row {' +
-                    '  background: rgba(178, 165, 137, 0.12) !important;' +
-                    '  border: none !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  margin: 1px 0 !important;' +
-                    '  padding: 2px 6px !important;' +
-                    '  min-height: 28px !important;' +
-                    '  line-height: 24px !important;' +
-                    '  transition: background 0.15s !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_Trades .row:nth-child(even) {' +
-                    '  background: rgba(178, 165, 137, 0.22) !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_Trades .row:hover {' +
-                    '  background: rgba(166, 83, 41, 0.35) !important;' +
-                    '}' +
-                    '#FT_FriendTraderModal .FT_Trades .row > div {' +
-                    '  font-size: 12px !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  padding: 0 4px !important;' +
-                    '}' +
-
-                    '/* Item Picker Modal Styling */' +
-                    '#FT_ItemPickerModal { z-index: 1060 !important; }' +
-                    '#FT_ItemPickerModal .modal-dialog { width: 630px !important; max-width: 95vw !important; margin: 30px auto !important; }' +
-                    '#FT_ItemPickerModal .modal-content {' +
-                    '  border: none !important;' +
-                    '  box-shadow: none !important;' +
-                    '  background: transparent !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal .modal-header {' +
-                    '  padding: 16px 22px 6px 22px !important;' +
-                    '  border-bottom: 0px !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal .modal-title {' +
-                    '  white-space: normal !important;' +
-                    '  overflow: visible !important;' +
-                    '  text-overflow: clip !important;' +
-                    '  font-size: 15px !important;' +
-                    '  font-weight: bold !important;' +
-                    '  color: #ffd88a !important;' +
-                    '  text-shadow: 1px 1px 2px rgba(0,0,0,0.9) !important;' +
-                    '  margin-top: 10px !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal .modal-body {' +
-                    '  height: auto !important;' +
-                    '  max-height: 80vh !important;' +
-                    '  overflow: visible !important;' +
-                    '  padding: 6px 22px !important;' +
-                    '}' +
-                    '.st-picker-search-bar { display: table !important; width: 100% !important; table-layout: auto !important; margin-bottom: 8px !important; }' +
-                    '.st-psb-search { display: table-cell !important; width: 100% !important; vertical-align: middle !important; padding-right: 10px !important; }' +
-                    '.st-psb-toggles { display: table-cell !important; vertical-align: middle !important; white-space: nowrap !important; }' +
-                    '#FT_ItemPickerModal .st-psb-search input.form-control { display: block !important; width: 100% !important; height: 28px !important; box-sizing: border-box !important; }' +
-                    '.st-picker-tabs {' +
-                    '  display: block !important;' +
-                    '  white-space: normal !important;' +
-                    '  overflow-x: hidden !important;' +
-                    '  overflow-y: visible !important;' +
-                    '  margin-bottom: 6px !important;' +
-                    '  padding: 2px 0 4px 0 !important;' +
-                    '  border-bottom: 1px solid #7c5828 !important;' +
-                    '}' +
-                    '.st-picker-tab {' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: middle !important;' +
-                    '  background: #24170d !important;' +
-                    '  border: 1px solid #5a3d1c !important;' +
-                    '  color: #d6bc92 !important;' +
-                    '  padding: 3px 7px !important;' +
-                    '  margin: 2px 2px !important;' +
-                    '  font-size: 11px !important;' +
-                    '  font-weight: 600 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  cursor: pointer !important;' +
-                    '  user-select: none !important;' +
-                    '  transition: all 0.12s ease !important;' +
-                    '}' +
-                    '.st-picker-tab:hover {' +
-                    '  background: #3a2717 !important;' +
-                    '  border-color: #8e6530 !important;' +
-                    '  color: #fff !important;' +
-                    '}' +
-                    '.st-picker-tab.active {' +
-                    '  background: linear-gradient(180deg, #6c4b22 0%, #483115 100%) !important;' +
-                    '  border-color: #d4a34b !important;' +
-                    '  color: #fff2cc !important;' +
-                    '  box-shadow: 0 0 6px rgba(212,163,75,0.4) !important;' +
-                    '}' +
-                    '/* Items Matrix - TSO Trade Style */' +
-                    '.st-picker-grid {' +
-                    '  display: block !important;' +
-                    '  text-align: left !important;' +
-                    '  height: 360px !important;' +
-                    '  max-height: 360px !important;' +
-                    '  overflow-y: auto !important;' +
-                    '  overflow-x: hidden !important;' +
-                    '  padding: 6px !important;' +
-                    '  margin: 0 !important;' +
-                    '  background: rgba(0,0,0,0.3) !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal .modal-footer {' +
-                    '  padding: 8px 22px 18px 22px !important;' +
-                    '  margin-top: 0px !important;' +
-                    '  border-top: 0px !important;' +
-                    '  text-align: right !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal .modal-footer .btn, ' +
-                    '#FT_ItemPickerModal .modal-footer .btn:hover, ' +
-                    '#FT_ItemPickerModal .modal-footer .btn:focus, ' +
-                    '#FT_ItemPickerModal .modal-footer .btn:active, ' +
-                    '#FT_FriendTraderModal .modal-footer .btn, ' +
-                    '#FT_FriendTraderModal .modal-footer .btn:hover, ' +
-                    '#FT_FriendTraderModal .modal-footer .btn:focus, ' +
-                    '#FT_FriendTraderModal .modal-footer .btn:active {' +
-                    '  color: #000000 !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal #FT_ItemPickerModal_ConfirmBtn:disabled, ' +
-                    '#FT_ItemPickerModal #FT_ItemPickerModal_ConfirmBtn[disabled] {' +
-                    '  opacity: 0.45 !important;' +
-                    '  cursor: not-allowed !important;' +
-                    '  pointer-events: none !important;' +
-                    '  filter: grayscale(0.5) !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal #FT_ItemPickerModal_ConfirmBtn:not([disabled]) {' +
-                    '  opacity: 1 !important;' +
-                    '  cursor: pointer !important;' +
-                    '  pointer-events: auto !important;' +
-                    '  box-shadow: 0 0 8px rgba(92, 184, 92, 0.8) !important;' +
-                    '}' +
-                    '/* Authentic TSO Trade Cards (86px x 42px) */' +
-                    '.st-item-tile {' +
-                    '  display: inline-block !important;' +
-                    '  vertical-align: top !important;' +
-                    '  width: 86px !important;' +
-                    '  height: 42px !important;' +
-                    '  margin: 2px !important;' +
-                    '  background-color: #836641 !important;' +
-                    '  background-image: linear-gradient(180deg, #91754f 0%, #755734 100%) !important;' +
-                    '  border-top: 1px solid #a88d66 !important;' +
-                    '  border-left: 1px solid #a88d66 !important;' +
-                    '  border-right: 1px solid #48341e !important;' +
-                    '  border-bottom: 1px solid #48341e !important;' +
-                    '  border-radius: 2px !important;' +
-                    '  position: relative !important;' +
-                    '  cursor: pointer !important;' +
-                    '  text-align: left !important;' +
-                    '  box-shadow: 0 1px 2px rgba(0,0,0,0.5), inset 1px 1px 0 rgba(255,255,255,0.18), inset -1px -1px 0 rgba(0,0,0,0.3) !important;' +
-                    '  box-sizing: border-box !important;' +
-                    '  padding: 0 !important;' +
-                    '  overflow: hidden !important;' +
-                    '  user-select: none !important;' +
-                    '}' +
-                    '.st-item-tile.st-hidden { display: none !important; }' +
-                    '.st-item-tile:hover {' +
-                    '  border: 1px solid #ffd88a !important;' +
-                    '  box-shadow: 0 0 6px rgba(255,216,138,0.85), inset 1px 1px 0 rgba(255,255,255,0.25) !important;' +
-                    '  z-index: 5 !important;' +
-                    '}' +
-                    '.st-item-tile.selected {' +
-                    '  border: 2px solid #ffd88a !important;' +
-                    '  box-shadow: 0 0 8px rgba(255, 216, 138, 0.95), inset 0 0 4px rgba(255, 216, 138, 0.4) !important;' +
-                    '  background-image: linear-gradient(180deg, #9f835b 0%, #856642 100%) !important;' +
-                    '  z-index: 6 !important;' +
-                    '}' +
-                    '.st-tile-icon-box {' +
-                    '  position: absolute !important;' +
-                    '  left: 3px !important;' +
-                    '  top: 0 !important;' +
-                    '  bottom: 0 !important;' +
-                    '  width: 38px !important;' +
-                    '  height: 42px !important;' +
-                    '  margin: 0 !important;' +
-                    '  padding: 0 !important;' +
-                    '  overflow: visible !important;' +
-                    '  pointer-events: none !important;' +
-                    '  text-align: center !important;' +
-                    '}' +
-                    '.st-tile-icon-box img, ' +
-                    '.st-item-tile img, ' +
-                    '.st-tile-icon-box svg, ' +
-                    '.st-tile-icon-box span {' +
-                    '  position: absolute !important;' +
-                    '  top: 0 !important;' +
-                    '  bottom: 0 !important;' +
-                    '  left: 0 !important;' +
-                    '  right: 0 !important;' +
-                    '  margin: auto !important;' +
-                    '  max-width: 32px !important;' +
-                    '  max-height: 32px !important;' +
-                    '  width: auto !important;' +
-                    '  height: auto !important;' +
-                    '  display: block !important;' +
-                    '  object-fit: contain !important;' +
-                    '  image-rendering: -webkit-optimize-contrast !important;' +
-                    '  image-rendering: crisp-edges !important;' +
-                    '  pointer-events: none !important;' +
-                    '}' +
-                    '.ft-dep-icon { position: relative !important; display: inline-block !important; vertical-align: middle; overflow: visible !important; }' +
-                    '.st-tile-icon-box > .ft-dep-icon { position: absolute !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; margin: auto !important; }' +
-                    '.ft-dep-icon > .ft-dep-layer { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; }' +
-                    '.ft-dep-icon > .ft-dep-layer > img { position: absolute !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; margin: auto !important; width: auto !important; height: auto !important; }' +
-                    '.ft-dep-icon > .ft-dep-bg > img, #FT_ItemPickerModal_PreviewIcon .ft-dep-icon > .ft-dep-bg > img { max-width: 100% !important; max-height: 100% !important; }' +
-                    '.ft-dep-icon > .ft-dep-fg > img, #FT_ItemPickerModal_PreviewIcon .ft-dep-icon > .ft-dep-fg > img { max-width: 68% !important; max-height: 68% !important; }' +
-                    '#FT_ItemPickerModal_PreviewIcon {' +                '  position: relative !important;' +
-                    '}' +
-                    '#FT_ItemPickerModal_PreviewIcon img, ' +
-                    '#FT_ItemPickerModal_PreviewIcon svg {' +
-                    '  position: absolute !important;' +
-                    '  top: 0 !important;' +
-                    '  bottom: 0 !important;' +
-                    '  left: 0 !important;' +
-                    '  right: 0 !important;' +
-                    '  margin: auto !important;' +
-                    '  max-width: 32px !important;' +
-                    '  max-height: 32px !important;' +
-                    '}' +
-                    '.st-tile-stock {' +
-                    '  position: absolute !important;' +
-                    '  right: 5px !important;' +
-                    '  top: 0 !important;' +
-                    '  bottom: 0 !important;' +
-                    '  left: 45px !important;' +
-                    '  line-height: 42px !important;' +
-                    '  text-align: right !important;' +
-                    '  color: #1a140d !important;' +
-                    '  font-size: 11px !important;' +
-                    '  font-weight: bold !important;' +
-                    '  text-shadow: 0 1px 0 rgba(255,255,255,0.3) !important;' +
-                    '  white-space: nowrap !important;' +
-                    '  overflow: hidden !important;' +
-                    '  text-overflow: clip !important;' +
-                    '  pointer-events: none !important;' +
-                    '}' +
-                    '.st-tile-badge {' +
-                    '  display: none !important;' +
-                    '}' +
-                    '/* TSO-styled checkboxes */' +
-                    '.st-check { position: relative !important; display: inline-block !important; vertical-align: middle !important; margin: 0 !important; padding: 0 !important; cursor: pointer !important; -webkit-user-select: none !important; user-select: none !important; font-weight: normal !important; line-height: 16px !important; }' +
-                    '.st-check input[type="checkbox"] { position: absolute !important; left: 0 !important; top: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; }' +
-                    '.st-check .st-check-box { position: relative !important; display: inline-block !important; vertical-align: middle !important; width: 16px !important; height: 16px !important; box-sizing: border-box !important; border: 1px solid #a07a3c !important; border-radius: 3px !important; background: #4a3219 !important; box-shadow: inset 0 1px 3px rgba(0,0,0,0.7) !important; -webkit-transition: border-color 0.12s, box-shadow 0.12s, background-color 0.12s !important; transition: border-color 0.12s, box-shadow 0.12s, background-color 0.12s !important; }' +
-                    '.st-check .st-check-box:after { content: ""; position: absolute !important; left: 4px !important; top: 1px !important; width: 5px !important; height: 9px !important; border: solid #f3d9a4 !important; border-width: 0 2px 2px 0 !important; -webkit-transform: rotate(45deg) !important; transform: rotate(45deg) !important; display: none !important; }' +
-                    '.st-check:hover .st-check-box { border-color: #ffd88a !important; box-shadow: 0 0 5px rgba(255,216,138,0.55), inset 0 1px 3px rgba(0,0,0,0.95) !important; }' +
-                    '.st-check input:checked + .st-check-box { border-color: #e0b866 !important; background: #8a5f2c !important; box-shadow: 0 0 5px rgba(255,216,138,0.55), inset 0 1px 0 rgba(255,232,180,0.35) !important; }' +
-                    '.st-check input:checked + .st-check-box:after { display: block !important; }' +
-                    '.st-check input:disabled + .st-check-box { opacity: 0.35 !important; box-shadow: none !important; }' +
-                    '.st-check input:disabled ~ .st-check-text { opacity: 0.45 !important; }' +
-                    '.st-check-row input:disabled + .st-check-box { cursor: not-allowed !important; }' +
-                    '.st-check .st-check-text { display: inline-block !important; vertical-align: middle !important; margin-left: 7px !important; font-size: 12px !important; font-weight: 600 !important; color: #d6bc92 !important; white-space: nowrap !important; text-shadow: 1px 1px 1px #000 !important; }' +
-                    '.st-check input:checked ~ .st-check-text { color: #ffd88a !important; }' +
-                    '.st-check-pill { height: 28px !important; line-height: 26px !important; padding: 0 11px 0 9px !important; margin-left: 6px !important; box-sizing: border-box !important; background-color: #1a1209 !important; background-image: linear-gradient(180deg, #2e1e12 0%, #191008 100%) !important; border: 1px solid #7c5828 !important; border-radius: 4px !important; box-shadow: 0 1px 3px rgba(0,0,0,0.5) !important; }' +
-                    '.st-check-pill:hover { border-color: #d4a34b !important; }' +
-                    '.st-check-pill .st-check-box { margin-top: -2px !important; }' +
-                    '.st-check-row { margin: 0 8px 0 0 !important; }' +
-                    '/* Mode Switch Icon Buttons */' +
-                    '.st-mode-btn-group {' +
-                    '  display: inline-flex !important;' +
-                    '  align-items: center !important;' +
-                    '  gap: 3px !important;' +
-                    '  vertical-align: middle !important;' +
-                    '}' +
-                    '.st-mode-icon-btn img { width: 22px !important; height: 22px !important; display: block !important; opacity: 0.6; pointer-events: none !important; }' +
-                    '.st-mode-icon-btn:hover img, .st-mode-icon-btn.active img { opacity: 1; }' +
-                    '.st-mode-toggle { opacity: 0.45; }' +
-                    '.st-mode-toggle:hover { opacity: 0.8; }' +
-                    '.st-mode-toggle.active, .st-mode-toggle.active:hover { opacity: 1; }' +
-                    '.st-mode-toggle { display: inline-block !important; vertical-align: middle !important; text-align: center !important; line-height: 28px !important; }' +
-                    '.st-mode-toggle img { margin: 3px auto 0 auto !important; }' +
-                    '#FT_FriendTraderModal .container-fluid > .row { margin-left: 0 !important; margin-right: 0 !important; }' +
-                    '#FT_FriendTraderModal .container-fluid > .row > div { padding-left: 4px !important; padding-right: 4px !important; }' +
-                    '.st-mode-icon-btn {' +
-                    '  width: 30px !important;' +
-                    '  height: 30px !important;' +
-                    '  padding: 0 !important;' +
-                    '  margin: 0 !important;' +
-                    '  background-color: #1a1209 !important;' +
-                    '  background-image: linear-gradient(180deg, #2e1e12 0%, #191008 100%) !important;' +
-                    '  border: 1px solid #7c5828 !important;' +
-                    '  border-radius: 4px !important;' +
-                    '  color: #d6bc92 !important;' +
-                    '  cursor: pointer !important;' +
-                    '  display: inline-flex !important;' +
-                    '  align-items: center !important;' +
-                    '  justify-content: center !important;' +
-                    '  box-shadow: 0 1px 3px rgba(0,0,0,0.5) !important;' +
-                    '  transition: all 0.12s ease !important;' +
-                    '  outline: none !important;' +
-                    '}' +
-                    '.st-mode-icon-btn:hover {' +
-                    '  border-color: #ffd88a !important;' +
-                    '  color: #ffffff !important;' +
-                    '  box-shadow: 0 0 6px rgba(255,216,138,0.5) !important;' +
-                    '}' +
-                    '.st-mode-icon-btn.active {' +
-                    '  background-color: #5c3e1c !important;' +
-                    '  background-image: linear-gradient(180deg, #5c3e1c 0%, #3a2611 100%) !important;' +
-                    '  border: 1px solid #ffd88a !important;' +
-                    '  color: #ffd88a !important;' +
-                    '  box-shadow: 0 0 6px rgba(255,216,138,0.6), inset 0 1px 3px rgba(0,0,0,0.6) !important;' +
-                    '}';
-
-            $('head').append('<style id="' + STYLE_ID + '">' + css + '</style>');
+        function safe(fn, d) {
+            try { var v = fn(); return (v === undefined || v === null) ? d : v; } catch (e) { return d; }
         }
 
-        return { inject: inject };
+        /* Game images -> CSS classes (each bitmap is encoded only once) */
+
+        function bdValid(b) {
+            return !!b && Number(safe(function () { return b.width; }, 0)) > 1 &&
+                Number(safe(function () { return b.height; }, 0)) > 1;
+        }
+
+        function bdAsset(name) {
+            return safe(function () { return assets.GetBitmapData(name); }, null);
+        }
+
+        function bdClass(qname) {
+            return safe(function () {
+                var C = swmmo.getDefinitionByName(qname);
+                var o = C ? new C() : null;
+                return o ? o.bitmapData : null;
+            }, null);
+        }
+
+        function uriOf(key, getter) {
+            if (own(_uri, key)) return _uri[key];
+            var u = null;
+            try {
+                var b = getter();
+                if (bdValid(b)) {
+                    var w = Number(b.width), h = Number(b.height);
+                    var html = String(utils.getImage(b, w + 'px', h + 'px') || '');
+                    var i = html.indexOf('src="data:image/png;base64,');
+                    var j = i === -1 ? -1 : html.indexOf('"', i + 5);
+                    if (j > i) u = { src: html.substring(i + 5, j), w: w, h: h };
+                }
+            } catch (e) {}
+            _uri[key] = u;
+            return u;
+        }
+
+        function assetUri(name) {
+            return uriOf('a:' + name, function () { return bdAsset(name); });
+        }
+
+        function has(name) { return !!(name && assetUri(name)); }
+
+        function flushIcons() {
+            if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null; }
+            if (!_icss.length) return;
+            try {
+                var el = document.getElementById(ICONS_ID);
+                if (!el) {
+                    el = document.createElement('style');
+                    el.type = 'text/css';
+                    el.id = ICONS_ID;
+                    (document.head || document.getElementsByTagName('head')[0]).appendChild(el);
+                }
+                el.appendChild(document.createTextNode(_icss.join(' ') + ' '));
+            } catch (e) {}
+            _icss = [];
+        }
+
+        // CSS class that draws the game bitmap fitted into a w x h box ('' when missing).
+        function icCls(name, w, h) {
+            var k = name + '|' + w + '|' + h;
+            if (own(_icls, k)) return _icls[k];
+            var u = name ? assetUri(name) : null, c = '';
+            if (u) {
+                c = 'stI' + (++_iseq);
+                var sc = Math.min(w / u.w, h / u.h, 1.5),
+                    bw = Math.max(1, Math.round(u.w * sc)),
+                    bh = Math.max(1, Math.round(u.h * sc));
+                _icss.push(P + '.' + c + '{width:' + w + 'px;height:' + h + 'px;background-image:url(' + u.src +
+                    ');-webkit-background-size:' + bw + 'px ' + bh + 'px;background-size:' + bw + 'px ' + bh + 'px}');
+                if (!_flushTimer) _flushTimer = setTimeout(flushIcons, 0);
+            }
+            _icls[k] = c;
+            return c;
+        }
+
+        function firstCls(names, w, h) {
+            var list = (typeof names === 'string') ? [names] : (names || []), c = '';
+            for (var i = 0; i < list.length && !c; i++) c = icCls(list[i], w, h);
+            return c;
+        }
+
+        // Icon of the first available bitmap; '' when none of them exists.
+        function icon(names, w, h, extra) {
+            var c = firstCls(names, w, h);
+            return c ? '<i class="st-i ' + c + (extra ? ' ' + extra : '') + '"></i>' : '';
+        }
+
+        // Same, but keeps an empty w x h box when no bitmap exists.
+        function ic(names, w, h, extra) {
+            var c = firstCls(names, w, h);
+            return '<i class="st-i' + (c ? ' ' + c : '') + (extra ? ' ' + extra : '') + '"' +
+                (c ? '' : ' style="width:' + w + 'px;height:' + h + 'px"') + '></i>';
+        }
+
+        function btn(cls, icons, w, h, label, tip, extra, attrs) {
+            return '<button type="button" class="st-btn' + (cls ? ' ' + cls : '') + '"' +
+                (tip ? ' title="' + escAttr(tip) + '"' : '') + (attrs ? ' ' + attrs : '') + '>' +
+                icon(icons, w, h) + (label ? '<span>' + escAttr(label) + '</span>' : '') + (extra || '') + '</button>';
+        }
+
+        /* Styles */
+
+        function btnBg(kind) {
+            return 'background-image:url(images/btn_' + kind + '_left.png),url(images/btn_' + kind + '_right.png),url(images/btn_' + kind + '_middle.png);';
+        }
+
+        function radius(r) {
+            return '-webkit-border-radius:' + r + ';border-radius:' + r + ';';
+        }
+
+        function shadow(s) {
+            return '-webkit-box-shadow:' + s + ';box-shadow:' + s + ';';
+        }
+
+        function scrollbars(list) {
+            var a = [], b = [], c = [], d = [];
+            for (var i = 0; i < list.length; i++) {
+                a.push(list[i] + '::-webkit-scrollbar');
+                b.push(list[i] + '::-webkit-scrollbar-track');
+                c.push(list[i] + '::-webkit-scrollbar-thumb');
+                d.push(list[i] + '::-webkit-scrollbar-thumb:hover');
+            }
+            return [
+                a.join(',') + '{width:10px}',
+                b.join(',') + '{background-color:#2A231B}',
+                c.join(',') + '{background-color:#8B6B3E;border:2px solid #2A231B;' + radius('5px') + '}',
+                d.join(',') + '{background-color:#A8844C}'
+            ];
+        }
+
+        function rules() {
+            var PANEL = 'background-color:rgba(0,0,0,.22);border:1px solid #6B5634;' + radius('4px');
+            var G = P + '.st-grid ';
+            var T = G + '.FT_Trades ';
+            var R = [
+                /* window */
+                M + '.modal-dialog{width:900px;margin-top:50px!important}',
+                '@media (max-width:919px){' + M + '.modal-dialog{width:auto;margin:50px 10px 10px!important}}',
+                P + '.modal-content{' + F + 'font-size:13px;color:#F1E6CC}',
+                P + '.st-i{display:inline-block;vertical-align:middle;font-style:normal;background-repeat:no-repeat;background-position:center center}',
+
+                /* header */
+                P + '.modal-header{position:relative;min-height:56px;padding:11px 84px 11px 18px;white-space:nowrap;' +
+                    '-webkit-user-select:none;user-select:none}',
+                '.st-ui.floating-modal-minimized .modal-header{min-height:56px;padding:11px 84px 11px 18px}',
+                P + '.modal-title{display:inline-block;max-width:100%;margin-top:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;' +
+                    F + 'font-size:17px;font-weight:bold;line-height:34px;color:#F6E7C1;text-shadow:0 1px 2px #000}',
+                P + '.modal-title .st-ti{vertical-align:top;margin:0 8px 0 -4px}',
+                P + '.st-tag{display:inline-block;vertical-align:top;max-width:260px;height:22px;margin:6px 0 0 10px;padding:0 10px 0 5px;' +
+                    'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default;' + F + 'font-size:12px;font-weight:bold;' +
+                    'line-height:20px;color:#3B2A14;text-shadow:none;background-color:#E9D9AE;border:1px solid #8C6A3C;' + radius('11px') + '}',
+                P + '.st-tag .st-i{vertical-align:top;margin:1px 4px 0 0}',
+                P + '.st-x{position:absolute;z-index:3;right:10px;top:3px;width:25px;height:23px;margin:0;padding:0;border:0;outline:none;' +
+                    'cursor:pointer;-webkit-appearance:none;background-color:transparent;background-repeat:no-repeat;background-position:center center}',
+
+                /* body / footer */
+                M + '.modal-body{height:auto;max-height:none;overflow:visible;padding:8px 16px 4px;color:#F1E6CC;' + F + 'font-size:13px;line-height:18px}',
+                M + '.modal-body .container-fluid{height:auto;overflow:visible;padding:0}',
+                P + '.modal-body b{color:#FFE7A8}',
+                M + '.modal-footer{padding:12px 18px 16px;text-align:left;white-space:nowrap}',
+                P + '.st-fl{float:left}',
+                P + '.st-frt{float:right}',
+                P + '.st-fl .st-btn{margin:0 6px 0 0}',
+                P + '.st-frt .st-btn{margin:0 0 0 6px}',
+
+                /* buttons: game textures, no Bootstrap .btn involved */
+                P + '.st-btn{position:relative;display:inline-block;vertical-align:middle;height:32px;margin:0;padding:0 14px;border:0;outline:none;' +
+                    '-webkit-appearance:none;cursor:pointer;white-space:nowrap;text-align:center;text-decoration:none;' + F +
+                    'font-size:13px;font-weight:bold;line-height:32px;color:#2B1D0E;text-shadow:0 1px 0 rgba(255,240,200,.45);' +
+                    'background-color:transparent;' + btnBg('normal') + 'background-repeat:no-repeat,no-repeat,repeat-x;' +
+                    'background-position:left top,right top,left top;' +
+                    '-webkit-background-size:auto 100%,auto 100%,100% 100%;background-size:auto 100%,auto 100%,100% 100%;' +
+                    '-webkit-background-origin:border-box,border-box,content-box;background-origin:border-box,border-box,content-box;' +
+                    '-webkit-background-clip:border-box,border-box,content-box;background-clip:border-box,border-box,content-box;' +
+                    shadow('none') + '-webkit-user-select:none;user-select:none}',
+                P + '.st-btn:hover,' + P + '.st-btn.st-act,' + P + '.st-btn.active{' + btnBg('hover') + '}',
+                P + '.st-btn.st-act,' + P + '.st-btn.active{' + shadow('0 0 6px rgba(255,205,90,.6)') + '}',
+                P + '.st-btn:active{top:1px}',
+                P + '.st-btn[disabled],' + P + '.st-btn[disabled]:hover,' + P + '.st-btn[disabled]:active{top:0;cursor:default;color:#5E5E5E;' +
+                    'text-shadow:none;' + shadow('none') + btnBg('disabled') + '}',
+                P + '.st-btn[disabled] .st-i,' + P + '.st-btn[disabled] img{opacity:.45}',
+                P + '.st-btn .st-i{margin:-2px 0 0}',
+                P + '.st-btn .st-i+span{margin-left:6px}',
+                P + '.st-btn img{display:inline-block;vertical-align:middle;margin-top:-2px;pointer-events:none}',
+                P + '.st-sm{height:26px;padding:0 10px;font-size:12px;line-height:26px}',
+                P + '.st-icon{padding:0 7px}',
+                P + '.st-btn.st-icon{display:-webkit-inline-box!important;-webkit-box-align:center;-webkit-box-pack:center}',
+                P + '.st-btn.st-icon > *{margin:0!important;vertical-align:top}',
+                P + '.st-badge{display:inline-block;vertical-align:middle;min-width:12px;height:18px;margin:-2px -4px 0 7px;padding:0 4px;' +
+                    F + 'font-size:11px;font-weight:bold;line-height:16px;text-align:center;color:#FFF3D6;text-shadow:none;' +
+                    'background-color:#8E3B1E;border:1px solid #5A2210;' + radius('9px') + '}',
+                P + '.st-btn[disabled] .st-badge{color:#EDEDED;background-color:#8A8A8A;border-color:#6A6A6A}',
+
+                /* info bar: slot status on the left, switches on the right */
+                P + '.st-info{height:32px;margin:0 0 8px;padding:0 3px;line-height:30px;white-space:nowrap;' + PANEL + '}',
+                P + '.st-infol{overflow:hidden;white-space:nowrap}',
+                P + '.st-it{display:inline-block;vertical-align:top;margin-right:18px}',
+                P + '.st-it .st-i{margin:-3px 6px 0 0}',
+                P + '.st-tools{float:right;height:30px;white-space:nowrap}',
+                P + '.st-tools .st-btn{vertical-align:top;margin:2px 0 0 5px}',
+                P + '.st-infol .st-segs{margin:2px 16px 0 0}',
+                P + '.st-segs{display:inline-block;vertical-align:top;margin:2px 0 0;white-space:nowrap;font-size:0;line-height:0}',
+                P + '.st-seg{display:inline-block;vertical-align:top;height:26px;margin:0;padding:0 10px;cursor:pointer;white-space:nowrap;' + F +
+                    'font-size:12px;font-weight:bold;line-height:24px;color:#E9DDBF;background-color:rgba(0,0,0,.3);' +
+                    'border:1px solid #6B5634;border-left-width:0;-webkit-user-select:none;user-select:none}',
+                P + '.st-seg.st-first{border-left-width:1px;-webkit-border-top-left-radius:13px;-webkit-border-bottom-left-radius:13px;' +
+                    'border-top-left-radius:13px;border-bottom-left-radius:13px}',
+                P + '.st-seg.st-last{-webkit-border-top-right-radius:13px;-webkit-border-bottom-right-radius:13px;' +
+                    'border-top-right-radius:13px;border-bottom-right-radius:13px}',
+                P + '.st-seg:hover{color:#FFF1CF;background-color:rgba(255,220,150,.12)}',
+                P + '.st-seg.st-act,' + P + '.st-seg.st-act:hover{color:#2B1D0E;background-color:#E2C27A;cursor:default}',
+                P + '.st-seg .st-i{margin:-2px 5px 0 -3px}',
+                P + '.st-good,' + P + '.modal-body .st-good{color:#A6DC74}',
+                P + '.st-warn,' + P + '.modal-body .st-warn{color:#FFC66B}',
+                P + '.st-bad,' + P + '.modal-body .st-bad{color:#FF8A6A}',
+                P + '.st-dim,' + P + '.modal-body .st-dim{color:#A89A80}',
+                P + '.st-ghead .st-check .st-check-text{color:#2B1D0E;text-shadow:0 1px 0 rgba(255,245,215,.4)}',
+                P + '.st-ghead .st-check:hover .st-check-text,' + P + '.st-ghead .st-check input:checked ~ .st-check-text{color:#000}',
+                P + '.st-set{margin:0 0 8px;padding:6px 10px 2px;overflow:hidden;white-space:nowrap;' + PANEL + '}',
+                P + '.st-sg{float:left;margin:0 26px 4px 0;white-space:nowrap}',
+                P + '.st-sl{display:inline-block;vertical-align:top;margin-right:8px;font-weight:bold;line-height:26px;color:#F6E7C1}',
+                P + '.st-set .st-segs{margin:0}',
+
+                /* trade table: header, input row, scrollable list */
+                P + '.st-grid{margin:0 0 6px;background-color:rgba(0,0,0,.2);border:1px solid #5A4527;' + radius('4px') + '}',
+                G + '.row{margin:0;padding:0;white-space:nowrap}',
+                G + '.row > div{float:none;display:inline-block;vertical-align:top;padding:0 6px;min-height:1px}',
+                P + '.st-ghead{background-color:#B2A589;-webkit-border-top-left-radius:3px;-webkit-border-top-right-radius:3px;' +
+                    'border-top-left-radius:3px;border-top-right-radius:3px}',
+                P + '.st-ghead > .row{background-color:#B2A589;-webkit-border-top-left-radius:3px;-webkit-border-top-right-radius:3px;' +
+                    'border-top-left-radius:3px;border-top-right-radius:3px}',
+                P + '.st-ghead > .row > .tblHeader{height:26px;padding:0 6px;border:0;background-color:#B2A589;' +
+                    '-webkit-border-radius:0!important;border-radius:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' +
+                    F + 'font-size:12px;font-weight:bold;line-height:26px;color:#2B1D0E;text-shadow:0 1px 0 rgba(255,245,215,.4)}',
+                P + '.st-ghead > .row > .tblHeader:first-child{-webkit-border-top-left-radius:3px!important;border-top-left-radius:3px!important}',
+                P + '.st-ghead > .row > .tblHeader:last-child{-webkit-border-top-right-radius:3px!important;border-top-right-radius:3px!important}',
+                G + '.FT_AddRowContainer .row{min-height:36px;padding:4px 0;background-color:rgba(0,0,0,.28);border-bottom:1px solid #6B5634}',
+                G + '.FT_AddRowContainer .row,' + G + '.FT_AddRowContainer .row > div{overflow:visible}',
+                G + '.FT_AddRowContainer .row > div{line-height:28px;white-space:nowrap}',
+                G + '.FT_AddRowContainer .row{white-space:nowrap}',
+                G + '.FT_AddRowContainer .row > div{float:none;display:inline-block;vertical-align:middle}',
+                G + '.FT_Trades{overflow-x:hidden;overflow-y:auto;max-height:400px}',
+                T + '.row{min-height:32px;border-top:1px solid rgba(0,0,0,.25)}',
+                T + '.row:first-child{border-top:0}',
+                T + '.row:nth-child(even){background-color:rgba(0,0,0,.14)}',
+                T + '.row:hover{background-color:rgba(255,222,140,.28);' + shadow('inset 0 0 0 1px rgba(255,214,120,.65)') + '}',
+                T + '.row.st-sel{background-color:rgba(217,164,65,.30);' + shadow('inset 3px 0 0 #E2B04A') + '}',
+                T + '.row.st-sel:hover{background-color:rgba(230,180,80,.40);' + shadow('inset 3px 0 0 #E2B04A, inset 0 0 0 1px rgba(255,214,120,.75)') + '}',
+                T + '.row.ui-sortable-helper{background-color:#3A2B1A;' + shadow('0 2px 8px rgba(0,0,0,.6)') + '}',
+                T + '.row > div{height:32px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + F + 'font-size:13px}',
+                P + '.st-res img,' + P + '.st-res .st-i,' + P + '.st-res .ft-dep-icon{vertical-align:middle}',
+                P + '.st-res b{margin-left:6px;font-weight:bold;color:#F6E7C1}',
+                P + '.st-rn{margin-left:6px;font-size:12px;color:#CDBF9E}',
+                P + '.st-tv{font-size:12px;font-weight:bold;color:#E9DDBF}',
+                P + '.st-acts{white-space:nowrap}',
+                P + '.st-acts .st-btn{vertical-align:middle;margin:0 8px 0 0}',
+                P + '.st-acts .st-check{margin:0 8px 0 0}',
+                P + '.st-ico-btn{position:relative;display:inline-block;display:-webkit-inline-box;-webkit-box-align:center;-webkit-box-pack:center;' +
+                    'vertical-align:middle;width:28px;height:26px;cursor:pointer;opacity:.85}',
+                P + '.st-ico-btn:hover{opacity:1}',
+                P + '.st-ico-btn:active{top:1px}',
+                P + '.st-ico-btn > *{margin:0;vertical-align:top;pointer-events:none}',
+                P + '.st-acts .st-ico-btn{margin:0 6px 0 0}',
+                P + '.st-del{display:inline-block;vertical-align:middle;width:25px;height:23px;margin-top:-2px;cursor:pointer;opacity:.85;' +
+                    'background-repeat:no-repeat;background-position:center center;-webkit-background-size:20px 18px;background-size:20px 18px}',
+                P + '.st-del:hover{opacity:1}',
+                P + '.st-del img{display:block;margin:2px auto 0;max-width:20px;max-height:20px;pointer-events:none}',
+
+                /* checkboxes: layout here, textures in checkboxRules() */
+                P + '.st-check{position:relative;display:inline-block;vertical-align:middle;margin:0;padding:0;cursor:pointer;white-space:nowrap;' +
+                    'font-weight:normal;line-height:19px;-webkit-user-select:none;user-select:none}',
+                P + '.st-check input[type=checkbox]{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;padding:0;opacity:0;overflow:hidden}',
+                P + '.st-check .st-check-box{position:relative;display:inline-block;vertical-align:middle;cursor:pointer;' +
+                    'background-repeat:no-repeat;background-position:0 0}',
+                P + '.st-check .st-check-text{display:inline-block;vertical-align:middle;margin-left:6px;' + F +
+                    'font-size:12px;font-weight:bold;color:#E9DDBF;white-space:nowrap;text-shadow:0 1px 1px #000}',
+                P + '.st-check:hover .st-check-text{color:#FFF1CF}',
+                P + '.st-check input:checked ~ .st-check-text{color:#FFE7A8}',
+                P + '.st-check input:disabled ~ .st-check-text{opacity:.45}',
+                P + '.st-check-pill{height:26px;line-height:26px;margin-left:14px}',
+                P + '.st-check-pill .st-check-box{margin-top:-2px}',
+
+                /* inputs */
+                M + 'input[type="number"],' + M + 'input[type="text"]:not(.st-select-search),' + M + '.form-control{' +
+                    'color-scheme:dark!important;background-color:#1a1209!important;' +
+                    'background-image:-webkit-linear-gradient(top,#22160c 0%,#150d06 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#22160c 0%,#150d06 100%)!important;' +
+                    'color:#f7e2be!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('inset 0 1px 3px rgba(0,0,0,0.8)') + 'padding:2px 6px!important;height:26px!important;' +
+                    'font-size:12px!important;font-weight:600!important;display:inline-block!important;vertical-align:middle!important}',
+                M + 'input:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 6px rgba(212,163,75,0.7),inset 0 1px 3px rgba(0,0,0,0.8)') + 'outline:none!important}',
+
+                /* custom settlers dropdown */
+                P + '.st-select-wrapper{position:relative!important;display:inline-block!important;vertical-align:middle!important;box-sizing:border-box!important}',
+                P + '.st-select-trigger{display:block!important;width:100%!important;height:26px!important;line-height:20px!important;' +
+                    'padding:2px 20px 2px 7px!important;background-color:#1a1209!important;' +
+                    'background-image:-webkit-linear-gradient(top,#22160c 0%,#150d06 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#22160c 0%,#150d06 100%)!important;' +
+                    'color:#f7e2be!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('inset 0 1px 3px rgba(0,0,0,0.8)') + 'cursor:pointer!important;-webkit-user-select:none!important;user-select:none!important;' +
+                    'font-size:12px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;' +
+                    'position:relative!important;box-sizing:border-box!important}',
+                P + '.st-select-trigger:hover,' + P + '.st-select-trigger:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 6px rgba(212,163,75,0.7),inset 0 1px 3px rgba(0,0,0,0.8)') + '}',
+                P + '.st-select-label{display:inline-block!important;vertical-align:middle!important;overflow:hidden!important;' +
+                    'text-overflow:ellipsis!important;white-space:nowrap!important;max-width:85%!important;color:#f7e2be!important}',
+                P + '.st-select-arrow{position:absolute!important;right:6px!important;top:50%!important;margin-top:-6px!important;font-size:8px!important;' +
+                    'color:#d4a34b!important;pointer-events:none!important;line-height:12px!important;-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-select-menu{display:none;position:absolute!important;top:100%!important;left:0!important;right:0!important;z-index:1070!important;' +
+                    'margin-top:2px!important;overflow-y:auto!important;overflow-x:hidden!important;background-color:#1a1209!important;' +
+                    'background-image:none!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('0 3px 6px rgba(0,0,0,0.8)') + 'padding:2px 0!important;box-sizing:border-box!important}',
+                P + '.st-res-menu{right:auto!important;width:270px!important}',
+                P + '.st-select-search-wrap{position:-webkit-sticky;position:sticky;top:0;z-index:2;padding:4px 6px!important;' +
+                    'background:#1a1209!important;border-bottom:1px solid #5a3d1c!important}',
+                M + 'input.st-select-search{display:block!important;width:100%!important;height:24px!important;box-sizing:border-box!important;' +
+                    'padding:2px 7px!important;background:#0e0904!important;color:#f7e2be!important;border:1px solid #7c5828!important;' +
+                    radius('3px') + 'font-size:12px!important;outline:none!important;' + shadow('inset 0 1px 2px rgba(0,0,0,0.9)') + '}',
+                M + 'input.st-select-search:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 5px rgba(212,163,75,0.6),inset 0 1px 2px rgba(0,0,0,0.9)') + '}',
+                P + '.st-select-group{padding:6px 8px 3px 8px!important;font-size:11px!important;font-weight:bold!important;color:#d4a34b!important;' +
+                    'text-transform:uppercase;letter-spacing:.5px;border-top:1px solid rgba(124,88,40,0.5)!important;cursor:default!important;' +
+                    '-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-select-option{padding:4px 8px!important;font-size:12px!important;font-weight:600!important;color:#f7e2be!important;' +
+                    'cursor:pointer!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;' +
+                    '-webkit-user-select:none!important;user-select:none!important;-webkit-transition:background .12s,color .12s;transition:background .12s,color .12s}',
+                P + '.st-select-option:hover{background-color:rgba(212,163,75,0.35)!important;color:#fff!important}',
+                P + '.st-select-option.selected{background-color:#5a3d1c!important;color:#ffd88a!important;font-weight:bold!important}',
+
+                /* item picker modal, search pill, chips, tile matrix, footer */
+                '#FT_ItemPickerModal{z-index:1060!important}',
+                K + '.modal-dialog{width:630px!important;max-width:95vw!important;margin:30px auto!important}',
+                K + '.modal-content{border:none!important;' + shadow('none') + 'background:transparent!important}',
+                K + '.modal-body{height:auto!important;max-height:80vh!important;overflow:visible!important;padding:6px 22px!important}',
+                K + '.modal-footer{padding:10px 22px 18px 22px!important;margin-top:0!important;border-top:0!important;text-align:right!important}',
+                K + '.modal-footer .st-btn{margin:0 0 0 6px}',
+                K + '#FT_ItemPickerModal_PreviewBar{max-width:300px!important}',
+                K + '#FT_ItemPickerModal_PreviewName{max-width:250px!important}',
+                P + '.st-picker-search-bar{display:table!important;width:100%!important;table-layout:auto!important;margin-bottom:8px!important}',
+                P + '.st-psb-search{display:table-cell!important;width:100%!important;vertical-align:middle!important;padding-right:10px!important}',
+                P + '.st-psb-toggles{display:table-cell!important;vertical-align:middle!important;white-space:nowrap!important}',
+                P + '.st-search{position:relative;display:block}',
+                P + '.st-search .st-i{position:absolute;z-index:1;left:7px;top:4px}',
+                P + '.st-search input{display:block;width:100%;height:26px;margin:0;padding:0 10px 0 29px;-webkit-box-sizing:border-box;box-sizing:border-box;' +
+                    F + 'font-size:12px;line-height:normal;color:#2B1D0E;background-color:#F4E6C3;border:1px solid #8C6A3C;outline:none;' +
+                    '-webkit-appearance:none;' + radius('13px') + shadow('inset 0 1px 2px rgba(0,0,0,.35)') + '}',
+                P + '.st-search input:focus{border-color:#D9A441}',
+                P + '.st-search input::-webkit-input-placeholder{color:#8C7A5A}',
+                P + '.st-picker-tabs{margin:0 0 6px;padding:0;white-space:normal;overflow:hidden}',
+                P + '.st-picker-tab{display:inline-block;vertical-align:top;height:26px;margin:2px 5px 2px 0;padding:0 10px;cursor:pointer;white-space:nowrap;' +
+                    F + 'font-size:12px;font-weight:bold;line-height:24px;color:#E9DDBF;background-color:rgba(0,0,0,.25);' +
+                    'border:1px solid #6B5634;' + radius('13px') + '-webkit-user-select:none;user-select:none}',
+                P + '.st-picker-tab:hover{color:#FFF1CF;border-color:#D9A441}',
+                P + '.st-picker-tab.active,' + P + '.st-picker-tab.active:hover{color:#2B1D0E;background-color:#E2C27A;border-color:#F3DDA0;cursor:default}',
+                P + '.st-picker-grid{display:block!important;text-align:left!important;height:360px!important;max-height:360px!important;' +
+                    'overflow-y:auto!important;overflow-x:hidden!important;padding:6px!important;margin:0!important;' +
+                    'background:rgba(0,0,0,0.3)!important;border:1px solid #7c5828!important;' + radius('4px') + 'box-sizing:border-box!important}',
+                P + '.st-item-tile{display:inline-block!important;vertical-align:top!important;width:86px!important;height:42px!important;' +
+                    'margin:2px!important;background-color:#836641!important;' +
+                    'background-image:-webkit-linear-gradient(top,#91754f 0%,#755734 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#91754f 0%,#755734 100%)!important;' +
+                    'border-top:1px solid #a88d66!important;border-left:1px solid #a88d66!important;' +
+                    'border-right:1px solid #48341e!important;border-bottom:1px solid #48341e!important;' + radius('2px') +
+                    'position:relative!important;cursor:pointer!important;text-align:left!important;' +
+                    shadow('0 1px 2px rgba(0,0,0,0.5),inset 1px 1px 0 rgba(255,255,255,0.18),inset -1px -1px 0 rgba(0,0,0,0.3)') +
+                    'box-sizing:border-box!important;padding:0!important;overflow:hidden!important;-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-item-tile.st-hidden{display:none!important}',
+                P + '.st-item-tile:hover{border:1px solid #ffd88a!important;' +
+                    shadow('0 0 6px rgba(255,216,138,0.85),inset 1px 1px 0 rgba(255,255,255,0.25)') + 'z-index:5!important}',
+                P + '.st-item-tile.selected{border:2px solid #ffd88a!important;' +
+                    shadow('0 0 8px rgba(255,216,138,0.95),inset 0 0 4px rgba(255,216,138,0.4)') +
+                    'background-image:-webkit-linear-gradient(top,#9f835b 0%,#856642 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#9f835b 0%,#856642 100%)!important;z-index:6!important}',
+                P + '.st-tile-icon-box{position:absolute!important;left:3px!important;top:0!important;bottom:0!important;width:38px!important;height:42px!important;' +
+                    'margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none!important;text-align:center!important}',
+                P + '.st-tile-icon-box img,' + P + '.st-tile-icon-box svg,' + P + '.st-tile-icon-box span{' +
+                    'position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;' +
+                    'max-width:32px!important;max-height:32px!important;width:auto!important;height:auto!important;display:block!important;' +
+                    'object-fit:contain!important;image-rendering:-webkit-optimize-contrast!important;image-rendering:crisp-edges!important;pointer-events:none!important}',
+                P + '.ft-dep-icon{position:relative!important;display:inline-block!important;vertical-align:middle;overflow:visible!important}',
+                P + '.st-tile-icon-box > .ft-dep-icon{position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important}',
+                P + '.ft-dep-icon > .ft-dep-layer{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important}',
+                P + '.ft-dep-icon > .ft-dep-layer > img{position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;width:auto!important;height:auto!important}',
+                P + '.ft-dep-icon > .ft-dep-bg > img{max-width:100%!important;max-height:100%!important}',
+                P + '.ft-dep-icon > .ft-dep-fg > img{max-width:68%!important;max-height:68%!important}',
+                K + '#FT_ItemPickerModal_PreviewIcon{position:relative!important}',
+                K + '#FT_ItemPickerModal_PreviewIcon img,' + K + '#FT_ItemPickerModal_PreviewIcon svg{' +
+                    'position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;max-width:32px!important;max-height:32px!important}',
+                P + '.st-tile-stock{position:absolute!important;right:5px!important;top:0!important;bottom:0!important;left:45px!important;' +
+                    'line-height:42px!important;text-align:right!important;color:#1a140d!important;font-size:11px!important;font-weight:bold!important;' +
+                    'text-shadow:0 1px 0 rgba(255,255,255,0.3)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;pointer-events:none!important}',
+
+                /* tooltip */
+                P + '.st-tip{position:absolute;z-index:3000;display:none;max-width:320px;padding:5px 8px;white-space:pre-line;text-align:left;' +
+                    'pointer-events:none;' + F + 'font-size:12px;font-weight:normal;line-height:16px;color:#2B1D0E;text-shadow:none;' +
+                    'background-color:#F4E6C3;border:1px solid #6B4A2B;' + radius('4px') + shadow('0 2px 6px rgba(0,0,0,.5)') + '}'
+            ];
+            return R.concat(scrollbars([G + '.FT_Trades', P + '.st-picker-grid', P + '.st-select-menu']));
+        }
+
+        // Native checkbox textures of the game client (StandardCheckBox), with fallbacks.
+        function checkboxRules() {
+            var R = [], B = P + '.st-check .st-check-box', IN = P + '.st-check input';
+            var off = uriOf('cb:off', function () {
+                var b = bdClass('GUI.Components::StandardCheckBox_icon_normal');
+                return bdValid(b) ? b : bdAsset('RadioButtonInactive');
+            });
+            var offH = uriOf('cb:offH', function () { return bdClass('GUI.Components::StandardCheckBox_iconInactiveMouseOver'); });
+            var on = uriOf('cb:on', function () { return bdClass('GUI.Components::StandardCheckBox_iconActive'); });
+            var onH = uriOf('cb:onH', function () { return bdClass('GUI.Components::StandardCheckBox_iconActiveMouseOver'); });
+            var mark = assetUri('CheckMarkYellow');
+            var HOV = P + '.st-check:hover input:not(:checked):not(:disabled) + .st-check-box,' +
+                P + '.st-grid .row:hover input:not(:checked):not(:disabled) + .st-check-box';
+            var ON = IN + ':checked + .st-check-box';
+            var ONH = P + '.st-check:hover input:checked:not(:disabled) + .st-check-box,' +
+                P + '.st-grid .row:hover input:checked:not(:disabled) + .st-check-box';
+            var DIS = IN + ':disabled + .st-check-box';
+            if (off) {
+                R.push(B + '{width:19px;height:19px;border:0;background-color:transparent;background-image:url(' + off.src + ')}');
+                if (offH) R.push(HOV + '{background-image:url(' + offH.src + ')}');
+                if (on) {
+                    R.push(ON + '{background-image:url(' + on.src + ')}');
+                    if (onH) R.push(ONH + '{background-image:url(' + onH.src + ')}');
+                } else if (mark) {
+                    R.push(ON + '{background-image:url(' + mark.src + '),url(' + off.src + ');' +
+                        '-webkit-background-size:15px 15px,19px 19px;background-size:15px 15px,19px 19px;background-position:2px 1px,0 0}');
+                }
+                R.push(DIS + '{opacity:.35;cursor:default}');
+            } else {
+                R.push(B + '{width:17px;height:17px;border:1px solid #9C7A45;background-color:#2B241B;' + radius('3px') +
+                    shadow('inset 0 1px 3px rgba(0,0,0,.7)') + '}');
+                R.push(HOV + '{border-color:#E0B050}');
+                if (mark) {
+                    R.push(ON + '{background-image:url(' + mark.src + ');-webkit-background-size:13px 13px;background-size:13px 13px;' +
+                        'background-position:center center}');
+                } else {
+                    R.push(ON + '{border-color:#E0B866;background-color:#8A5F2C}');
+                    R.push(ON + ':after{content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;border:solid #F3D9A4;' +
+                        'border-width:0 2px 2px 0;-webkit-transform:rotate(45deg);transform:rotate(45deg)}');
+                }
+                R.push(DIS + '{opacity:.35;cursor:default}');
+            }
+            return R;
+        }
+
+        // Partly ticked "select all" box: the client's half-selected texture.
+        function partRules() {
+            var half = uriOf('cb:half', function () { return bdClass('GUI.Components::StandardCheckBox_icon_half_selected'); });
+            var off = uriOf('cb:off', function () {
+                var b = bdClass('GUI.Components::StandardCheckBox_icon_normal');
+                return bdValid(b) ? b : bdAsset('RadioButtonInactive');
+            });
+            var mark = assetUri('CheckMarkYellow');
+            var PART = P + '.st-check.st-part input:not(:checked) + .st-check-box,' +
+                P + '.st-check.st-part:hover input:not(:checked) + .st-check-box';
+            if (half) return [PART + '{background-image:url(' + half.src + ')}'];
+            if (mark && off) {
+                return [PART + '{background-image:url(' + mark.src + '),url(' + off.src + ');' +
+                    '-webkit-background-size:9px 9px,19px 19px;background-size:9px 9px,19px 19px;background-position:5px 5px,0 0}'];
+            }
+            return [PART + '{background-color:#8A5F2C}'];
+        }
+
+        // Close / highlight textures for the window and row buttons, arrows for minimise.
+        function windowIconRules() {
+            var R = [], c = assetUri('Close'), ch = assetUri('CloseHighlight');
+            if (c) {
+                R.push(P + '.st-del,' + P + '.st-x{background-image:url(' + c.src + ')}');
+                if (ch) R.push(P + '.st-del:hover,' + P + '.st-x:hover{background-image:url(' + ch.src + ')}');
+            } else {
+                R.push(P + '.st-x:after{content:"×";display:block;' + F + 'font-size:22px;font-weight:bold;line-height:23px;' +
+                    'color:#F6E7C1;text-shadow:0 1px 2px #000}');
+            }
+            var up = assetUri('ArrowUp'), uph = assetUri('ArrowUpHighlight'),
+                dn = assetUri('ArrowDown'), dnh = assetUri('ArrowDownHighlight');
+            var T = P + '.modal-header .floating-modal-toggle';
+            var TM = '.st-ui.floating-modal-minimized .modal-header .floating-modal-toggle';
+            if (up && dn) {
+                R.push(T + '{width:25px!important;height:23px!important;right:40px!important;top:3px!important;' +
+                    'margin:0!important;padding:0!important;border:0!important;font-size:0!important;' +
+                    'line-height:0!important;color:transparent!important;text-indent:-9999px;overflow:hidden;' +
+                    'outline:none!important;-webkit-box-shadow:none!important;box-shadow:none!important;' +
+                    'background:url(' + up.src + ') no-repeat center center!important;' +
+                    '-webkit-background-size:22px 20px!important;background-size:22px 20px!important}');
+                if (uph) R.push(T + ':hover{background-image:url(' + uph.src + ')!important}');
+                R.push(TM + '{background-image:url(' + dn.src + ')!important}');
+                if (dnh) R.push(TM + ':hover{background-image:url(' + dnh.src + ')!important}');
+            }
+            return R;
+        }
+
+        function inject() {
+            try {
+                $('#' + STYLE_ID).remove();
+                var el = document.createElement('style');
+                el.type = 'text/css';
+                el.id = STYLE_ID;
+                el.appendChild(document.createTextNode(rules().concat(checkboxRules(), partRules(), windowIconRules()).join(' ')));
+                (document.head || document.getElementsByTagName('head')[0]).appendChild(el);
+            } catch (e) {
+                try { debug('Design.inject error: ' + e); } catch (eD) {}
+            }
+        }
+
+        /* Tooltips: own, inside the dialog. A title attribute moves to
+           data-st-tip on the first hover, so later title updates still apply. */
+
+        function hideTip() {
+            if (_tip) _tip.style.display = 'none';
+        }
+
+        function showTip(el) {
+            if (!el || !el.getAttribute) return;
+            var t = el.getAttribute('title');
+            if (t) {
+                el.setAttribute('data-st-tip', t);
+                el.removeAttribute('title');
+            }
+            var text = el.getAttribute('data-st-tip');
+            var content = $(el).closest('.modal-content')[0];
+            if (!text || !content) { hideTip(); return; }
+            var tip = _tip;
+            if (!tip || tip.parentNode !== content) {
+                if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+                tip = document.createElement('div');
+                tip.className = 'st-tip';
+                content.appendChild(tip);
+                _tip = tip;
+            }
+            tip.textContent = text;
+            tip.style.left = '0px';
+            tip.style.top = '0px';
+            tip.style.display = 'block';
+            var cr = content.getBoundingClientRect(), er = el.getBoundingClientRect();
+            var cw = cr.right - cr.left, ch = cr.bottom - cr.top, tw = tip.offsetWidth, th = tip.offsetHeight;
+            var x = er.left - cr.left + ((er.right - er.left) - tw) / 2;
+            var y = er.bottom - cr.top + 6;
+            if (y + th > ch - 4) y = er.top - cr.top - th - 6;
+            x = Math.max(4, Math.min(x, cw - tw - 4));
+            y = Math.max(4, Math.min(y, ch - th - 4));
+            tip.style.left = Math.round(x) + 'px';
+            tip.style.top = Math.round(y) + 'px';
+        }
+
+        function bindTips($m) {
+            if (!$m || !$m.length) return;
+            $m.off('.stTip')
+                .on('mouseenter.stTip', '[title],[data-st-tip]', function (e) {
+                    e.stopPropagation();
+                    showTip(this);
+                })
+                .on('mouseleave.stTip', '[title],[data-st-tip]', function () { hideTip(); })
+                .on('mousedown.stTip', function () { hideTip(); })
+                .on('hide.bs.modal.stTip', function () { hideTip(); });
+        }
+
+        return {
+            inject:     inject,
+            flushIcons: flushIcons,
+            icon:       icon,
+            ic:         ic,
+            btn:        btn,
+            has:        has,
+            bindTips:   bindTips,
+            hideTip:    hideTip
+        };
     })();
 
     // ─── Game Data Source ─────────────────────────────────────────────────────
@@ -1630,50 +1654,53 @@ var ShortcutTrader = (function () {
             _emptyEl = null;
 
             var modalHtml =
-                    '<div class="modal fade" id="' + MODAL_ID + '" role="dialog" tabindex="-1">' +
-                    '  <div class="modal-dialog modal-lg">' +
-                    '    <div class="modal-content">' +
-                    '      <div class="modal-header">' +
-                    '        <button type="button" class="close" data-dismiss="modal" style="color:#ffd88a;opacity:0.85;font-size:24px;margin-top:8px;outline:none;">&times;</button>' +
-                    '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + safeLoca("LAB", "SelectTradeResources", "Выбор товара") + '</h4>' +
-                    '      </div>' +
-                    '      <div class="modal-body">' +
-                    '        <div class="st-picker-search-bar">' +
-                    '          <div class="st-psb-search">' +
-                    '            <input type="text" id="' + MODAL_ID + '_Search" class="form-control" placeholder="' + safeLoca("LAB", "Filter", "Поиск товара...") + '" style="width:100%;">' +
-                    '          </div>' +
-                    '          <div class="st-psb-toggles">' +
-                    '            <label class="st-check st-check-pill" title="' + safeLoca("LAB", "Available", "Только в наличии") + '">' +
-                    '              <input type="checkbox" id="' + MODAL_ID + '_StockOnly">' +
-                    '              <span class="st-check-box"></span>' +
-                    '              <span class="st-check-text">' + safeLoca("LAB", "Available", "В наличии") + '</span>' +
-                    '            </label>' +
-                    '            <label class="st-check st-check-pill" title="' + safeLoca("LAB", "IncludeStar", "Учитывать запасы в звездном меню") + '">' +
-                    '              <input type="checkbox" id="' + MODAL_ID + '_IncludeStar" checked="checked">' +
-                    '              <span class="st-check-box"></span>' +
-                    '              <span class="st-check-text">+ ' + safeLoca("LAB", "StarMenu", "Звезда") + '</span>' +
-                    '            </label>' +
-                    '          </div>' +
-                    '        </div>' +
-                    '        <div class="st-picker-tabs" id="' + MODAL_ID + '_Tabs"></div>' +
-                    '        <div class="st-picker-grid" id="' + MODAL_ID + '_Grid"></div>' +
-                    '      </div>' +
-                    '      <div class="modal-footer" style="padding:10px 22px 18px 22px !important;margin-top:0px !important;border-top:0px !important;">' +
-                    '        <div id="' + MODAL_ID + '_PreviewBar" style="float:left;text-align:left;max-width:360px;height:36px;line-height:36px;overflow:hidden;white-space:nowrap;">' +
-                    '          <span id="' + MODAL_ID + '_PreviewIcon" style="display:inline-block;vertical-align:middle;margin-right:8px;width:34px;height:34px;"></span>' +
-                    '          <span id="' + MODAL_ID + '_PreviewName" style="display:inline-block;vertical-align:middle;color:#ffd88a;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;overflow:hidden;text-overflow:ellipsis;max-width:310px;"></span>' +
-                    '        </div>' +
-                    '        <div style="float:right;">' +
-                    '          <button type="button" class="btn btn-success" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled" style="margin-right:8px;color:#000000 !important;font-weight:bold;">' + safeLoca("LAB", "Confirm", "Подтвердить") + '</button>' +
-                    '          <button type="button" class="btn btn-default btnClose" data-dismiss="modal">' + safeLoca("LAB", "Close", "Закрыть") + '</button>' +
-                    '        </div>' +
-                    '        <div style="clear:both;"></div>' +
-                    '      </div>' +
-                    '    </div>' +
-                    '  </div>' +
-                    '</div>';
+                '<div class="modal fade st-ui" id="' + MODAL_ID + '" role="dialog" tabindex="-1">' +
+                '  <div class="modal-dialog modal-lg">' +
+                '    <div class="modal-content">' +
+                '      <div class="modal-header">' +
+                '        <button type="button" class="st-x" data-dismiss="modal" title="' + escAttr(safeLoca('LAB', 'Close', 'Close')) + '"></button>' +
+                '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + escAttr(safeLoca("LAB", "SelectTradeResources", 'SelectTradeResources')) + '</h4>' +
+                '      </div>' +
+                '      <div class="modal-body">' +
+                '        <div class="st-picker-search-bar">' +
+                '          <div class="st-psb-search">' +
+                '            <span class="st-search">' + Design.ic('SearchBtnIcon', 18, 18) + '<input type="text" id="' + MODAL_ID + '_Search" placeholder="' + escAttr(safeLoca('LAB', 'Filter', 'Filter')) + '"></span>' +
+                '          </div>' +
+                '          <div class="st-psb-toggles">' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(lbl(safeLoca("LAB", "Available", 'Available'))) + '">' +
+                '              <input type="checkbox" id="' + MODAL_ID + '_StockOnly">' +
+                '              <span class="st-check-box"></span>' +
+                '              <span class="st-check-text">' + escAttr(lbl(safeLoca("LAB", "Available", 'Available'))) + '</span>' +
+                '            </label>' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(safeLoca("LAB", "StarMenu", 'StarMenu') + ' + ' + lbl(safeLoca("LAB", "Available", 'Available'))) + '">' +
+                '              <input type="checkbox" id="' + MODAL_ID + '_IncludeStar" checked="checked">' +
+                '              <span class="st-check-box"></span>' +
+                '              <span class="st-check-text">+ ' + escAttr(safeLoca("LAB", "StarMenu", 'StarMenu')) + '</span>' +
+                '            </label>' +
+                '          </div>' +
+                '        </div>' +
+                '        <div class="st-picker-tabs" id="' + MODAL_ID + '_Tabs"></div>' +
+                '        <div class="st-picker-grid" id="' + MODAL_ID + '_Grid"></div>' +
+                '      </div>' +
+                '      <div class="modal-footer">' +
+                '        <div id="' + MODAL_ID + '_PreviewBar" style="float:left;text-align:left;max-width:300px;height:36px;line-height:36px;overflow:hidden;white-space:nowrap;">' +
+                '          <span id="' + MODAL_ID + '_PreviewIcon" style="display:inline-block;vertical-align:middle;margin-right:8px;width:34px;height:34px;"></span>' +
+                '          <span id="' + MODAL_ID + '_PreviewName" style="display:inline-block;vertical-align:middle;color:#ffd88a;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;overflow:hidden;text-overflow:ellipsis;max-width:250px;"></span>' +
+                '        </div>' +
+                '        <div style="float:right;">' +
+                '          <button type="button" class="st-btn st-act" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled">' + Design.icon('ButtonIconAcceptLoot', 36, 20) + '<span>' + escAttr(safeLoca('LAB', 'OK', 'OK')) + '</span></button>' +
+                '          <button type="button" class="st-btn btnClose" data-dismiss="modal">' + Design.icon('Close', 20, 18) + '<span>' + escAttr(safeLoca('LAB', 'Close', 'Close')) + '</span></button>' +
+                '        </div>' +
+                '        <div style="clear:both;"></div>' +
+                '      </div>' +
+                '    </div>' +
+                '  </div>' +
+                '</div>';
 
             $('body').append(modalHtml);
+            Design.flushIcons();
+            Design.bindTips($('#' + MODAL_ID));
+            $('#' + MODAL_ID + '_Grid').on('scroll', Design.hideTip);
 
             $('#' + MODAL_ID + '_Search').on('input', function () {
                 var val = $(this).val().toLowerCase().trim();
@@ -1770,24 +1797,24 @@ var ShortcutTrader = (function () {
             _curCategory      = 'ALL';
             _selectedItemName = null;
 
-            $('#' + MODAL_ID).find('.modal-content').css({ 'border': 'none', 'box-shadow': 'none' });
-
             $('#' + MODAL_ID + '_StockOnly').prop('checked', false);
             $('#' + MODAL_ID + '_IncludeStar').prop('checked', true);
             $('#' + MODAL_ID + '_Search').val('');
 
             var titleText = targetSlot === 'offer'
-                ? safeLoca("QUL", "DaiTheProposal", "Предложение")
-                : safeLoca("LAB", "Cost", "Стоимость");
-            $('#' + MODAL_ID + '_Title').text(titleText);
+                ? safeLoca("QUL", "DaiTheProposal", 'Offer')
+                : safeLoca("LAB", "Cost", 'Cost');
+            $('#' + MODAL_ID + '_Title').html(Design.icon('StarMenuTabIconAll', 34, 34, 'st-ti') + escAttr(titleText));
+            Design.flushIcons();
 
             // Preview initial state
             $('#' + MODAL_ID + '_Grid .st-item-tile').removeClass('selected');
             $('#' + MODAL_ID + '_PreviewIcon').empty();
             $('#' + MODAL_ID + '_PreviewName')
                 .css({ color: '#c4a675', fontStyle: 'italic' })
-                .text(safeLoca("LAB", "SelectTradeResources", "Нажмите на ресурс для выбора..."))
-                .removeAttr('title');
+                .text(safeLoca("LAB", "SelectTradeResources", 'SelectTradeResources'))
+                .removeAttr('title')
+                .removeAttr('data-st-tip');
             $('#' + MODAL_ID + '_PreviewBar').show();
             $('#' + MODAL_ID + '_ConfirmBtn')
                 .prop('disabled', true)
@@ -1805,8 +1832,7 @@ var ShortcutTrader = (function () {
                 refreshStock();
                 renderGrid();
             } else {
-                $('#' + MODAL_ID + '_Grid').html('<div style="text-align:center;padding:25px;color:#8a7050;">' +
-                    safeLoca("LAB", "Loading", "Загрузка...") + '</div>');
+                $('#' + MODAL_ID + '_Grid').html('<div style="text-align:center;padding:25px;color:#8a7050;">...</div>');
                 setTimeout(function () {
                     if (buildJob !== _buildJob) return;
                     renderGrid();
@@ -1821,7 +1847,7 @@ var ShortcutTrader = (function () {
             var categories = GameDataSource.getResourceList();
             var tabsHtml   = [];
 
-            var allLabel = safeLoca("LAB", "All", "Все");
+            var allLabel = safeLoca("LAB", "All", 'All');
             tabsHtml.push('<span class="st-picker-tab' + (_curCategory === 'ALL' ? ' active' : '') + '" data-cat="ALL">' + allLabel + '</span>');
 
             for (var c = 0; c < categories.length; c++) {
@@ -1852,12 +1878,12 @@ var ShortcutTrader = (function () {
             _stockTs  = Date.now();
             if (!_tiles) return;
             for (var i = 0; i < _tiles.length; i++) {
-                var t   = _tiles[i];
-                var stk = GameDataSource.getItemStock(t.item, _stockMap);
-                if (stk === t.stock) continue;
-                t.stock = stk;
-                if (t.badge) t.badge.innerHTML = stk > 0 ? formatStockBadge(stk) : '';
-                t.el.setAttribute('title', tileTitle(t.item, stk));
+                var tile = _tiles[i];
+                var stk  = GameDataSource.getItemStock(tile.item, _stockMap);
+                if (stk === tile.stock) continue;
+                tile.stock = stk;
+                if (tile.badge) tile.badge.innerHTML = stk > 0 ? formatStockBadge(stk) : '';
+                tile.el.setAttribute('title', tileTitle(tile.item, stk));
             }
         }
 
@@ -1896,7 +1922,7 @@ var ShortcutTrader = (function () {
                 }
             }
             html.push('<div class="st-picker-empty" style="display:none;text-align:center;padding:25px;color:#8a7050;">' +
-                safeLoca("LAB", "NotFound", "Ничего не найдено") + '</div>');
+                escAttr(clientGetText('NoData', 'No data found!')) + '</div>');
 
             grid.innerHTML = html.join('');
             var nodes = grid.children;
@@ -2200,8 +2226,7 @@ var ShortcutTrader = (function () {
                     friendsTrades:     [],
                     marketTrades:      [],
                     useClassicInput:   false
-                },
-                modalInitialized: false
+                }
             };
         }
 
@@ -2261,8 +2286,21 @@ var ShortcutTrader = (function () {
             saveSettings();
         }
 
+        // Pause between the orders of a batch (ms), kept in FT_UI next to the input mode.
+        function getSendDelay() {
+            var v = NaN;
+            try { v = parseInt(settings.read('sendDelay', UI_KEY), 10); } catch (eR) {}
+            return (v >= 500 && v <= 60000) ? v : SCRIPT_CONST.TRADE_QUEUE_DELAY;
+        }
+
+        function setSendDelay(ms) {
+            var v = parseInt(ms, 10);
+            if (!(v >= 500 && v <= 60000)) return;
+            try { settings.store({ sendDelay: v }, UI_KEY); } catch (eS) {}
+        }
+
         return {
-            getState: getState, setState: setState, resetState: resetState,
+            getState: getState, setState: setState, resetState: resetState, getSendDelay: getSendDelay, setSendDelay: setSendDelay,
             saveSettings: saveSettings, removeTrade: removeTrade,
             getCurrentTrades: getCurrentTrades, getTradeModeType: getTradeModeType,
             isMarketModeON: isMarketModeON,
@@ -2278,8 +2316,6 @@ var ShortcutTrader = (function () {
             modalData:         SCRIPT_CONST.PREFIX + '_FriendTraderModalData',
             modeMarketBtn:     SCRIPT_CONST.PREFIX + '_ModeMarket',
             modeFriendBtn:     SCRIPT_CONST.PREFIX + '_ModeFriend',
-            modeFriendLbl:     SCRIPT_CONST.PREFIX + '_MainModeLabel',
-            modeClassicBtn:    SCRIPT_CONST.PREFIX + '_ModeClassicBtn',
             modeRichBtn:       SCRIPT_CONST.PREFIX + '_ModeRichBtn',
             slotInfo:          SCRIPT_CONST.PREFIX + '_SlotInfo',
             selectCounter:     SCRIPT_CONST.PREFIX + '_SelectCounter',
@@ -2308,7 +2344,6 @@ var ShortcutTrader = (function () {
             offerResourceImg: SCRIPT_CONST.PREFIX + '_OfferResourceImg',
             costResourceImg:  SCRIPT_CONST.PREFIX + '_CostResourceImg',
             resetBtn:         SCRIPT_CONST.PREFIX + '_reset-btn',
-            sendAllBtn:       SCRIPT_CONST.PREFIX + '_send-all-btn',
             selectTrade:      SCRIPT_CONST.PREFIX + '_select-trade-chkbox',
             selectAllBtn:     SCRIPT_CONST.PREFIX + '_select-trade-btn',
             saveTemplateBtn:  SCRIPT_CONST.PREFIX + '_save-temp-btn',
@@ -2320,67 +2355,113 @@ var ShortcutTrader = (function () {
 
     var UIRenderer = (function () {
 
+        // Window title with icon; a loaded template is shown as a tag (Buff Manager header).
+        function renderTitle(templateName) {
+            var $t = $('#' + UIMap.ids.modal + ' .modal-title');
+            if (!$t.length) return;
+            var h = Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 34, 34, 'st-ti') + escAttr(SCRIPT_CONST.NAME);
+            if (templateName) {
+                h += '<span class="st-tag" title="' + escAttr(safeLoca('LAB', 'AvatarCurrentSelection', 'AvatarCurrentSelection')) + '">' +
+                     Design.icon('ChangeLogIcon', 18, 18) + escAttr(templateName) + '</span>';
+            }
+            $t.html(h);
+            Design.flushIcons();
+        }
+
+        // Settings panel under the info bar (Buff Manager settings look).
+        var _showSettings = false;
+        var SEND_DELAYS = [1000, 2000, 3000, 5000, 10000];
+
+        function isSettingsOpen() { return _showSettings; }
+
+        function secondsText(ms) {
+            var n = ms / 1000, p = String(safeLoca('FOR', 'SecondsShort', n + 's', [n]));
+            return p.indexOf('{0}') >= 0 ? p.replace('{0}', n) : p;
+        }
+
+        function renderSettings() {
+            var $m = $('#' + UIMap.ids.modal), $w = $m.find('.st-setw');
+            $m.find('.FT_SettingsBtn').toggleClass('active', _showSettings);
+            if (!$w.length) return;
+            if (!_showSettings) { $w.empty(); return; }
+            var cur = SettingsService.getSendDelay(), seg = '';
+            for (var i = 0; i < SEND_DELAYS.length; i++) {
+                seg += '<span class="FT_DelaySeg st-seg' + (i === 0 ? ' st-first' : '') +
+                    (i === SEND_DELAYS.length - 1 ? ' st-last' : '') + (cur === SEND_DELAYS[i] ? ' st-act' : '') +
+                    '" data-v="' + SEND_DELAYS[i] + '">' + escAttr(secondsText(SEND_DELAYS[i])) + '</span>';
+            }
+            $w.html('<div class="st-set"><div class="st-sg"><span class="st-sl">' + escAttr(lbl(safeLoca('LAB', 'DuplicatedBuildingsBonus', 'Speed')) + ':') + '</span>' +
+                '<span class="st-segs">' + seg + '</span></div></div>');
+        }
+
+        function toggleSettings() {
+            _showSettings = !_showSettings;
+            renderSettings();
+            fitTable();
+        }
+
         function renderHeader() {
-            var isMarket = SettingsService.isMarketModeON();
+            var isMarket  = SettingsService.isMarketModeON();
+            var marketLbl = safeLoca('LAB', 'Marketplace', 'Marketplace');
+            var friendLbl = safeLoca('LAB', 'Friends', 'Friends');
 
-            var marketIcon = '', friendIcon = '';
-            try { marketIcon = getImageTag(SCRIPT_CONST.MODE_ICONS.MARKET, '50px'); } catch (e) {}
-            try { friendIcon = getImageTag(SCRIPT_CONST.MODE_ICONS.FRIEND, '50px'); } catch (e) {}
-
-            var btnBase = 'cursor:pointer;border:2px solid transparent;border-radius:5px;padding:2px;display:inline-block;vertical-align:middle;margin-right:8px;transition:opacity 0.15s;';
-            var marketBtn =
-                    '<span id="' + UIMap.ids.modeMarketBtn + '" class="' + UIMap.classes.modeBtn + '" ' +
-                    'data-mode="' + SCRIPT_CONST.TRADE_TYPES.MARKET + '" title="' + loca.GetText("LAB", "Marketplace") + '" ' +
-                    'style="' + btnBase + 'opacity:' + (isMarket ? '1' : '0.4') + '">' + marketIcon + '</span>';
-            var friendBtn =
-                    '<span id="' + UIMap.ids.modeFriendBtn + '" class="' + UIMap.classes.modeBtn + '" ' +
-                    'data-mode="' + SCRIPT_CONST.TRADE_TYPES.FRIEND + '" title="' + loca.GetText("LAB", "Friends") + '" ' +
-                    'style="' + btnBase + 'opacity:' + (!isMarket ? '1' : '0.4') + '">' + friendIcon + '</span>';
-
-            var modeLabel =
-                    '<span id="' + UIMap.ids.modeFriendLbl + '" ' +
-                    'style="vertical-align:middle;font-weight:bold;font-size:14px;color:#ffd88a;margin-left:4px;">' +
-                    loca.GetText("LAB", isMarket ? "Marketplace" : "Friends") + '</span>';
+            // Market / friends as a segmented switch (Buff Manager settings look).
+            var modeSwitch =
+                '<span class="st-segs">' +
+                '<span id="' + UIMap.ids.modeMarketBtn + '" class="' + UIMap.classes.modeBtn + ' st-seg st-first' + (isMarket ? ' st-act' : '') + '"' +
+                ' data-mode="' + SCRIPT_CONST.TRADE_TYPES.MARKET + '" title="' + escAttr(marketLbl) + '">' +
+                Design.icon(SCRIPT_CONST.MODE_ICONS.MARKET, 22, 20) + '<span>' + escAttr(marketLbl) + '</span></span>' +
+                '<span id="' + UIMap.ids.modeFriendBtn + '" class="' + UIMap.classes.modeBtn + ' st-seg st-last' + (!isMarket ? ' st-act' : '') + '"' +
+                ' data-mode="' + SCRIPT_CONST.TRADE_TYPES.FRIEND + '" title="' + escAttr(friendLbl) + '">' +
+                Design.icon(SCRIPT_CONST.MODE_ICONS.FRIEND, 22, 20) + '<span>' + escAttr(friendLbl) + '</span></span>' +
+                '</span>';
 
             var isClassic = SettingsService.isClassicInput();
-            var quickIcon = getNativeIcon(['ButtonIconInstant', 'ButtonIconHalfTheTime'], '22px') ||
-                '<span style="font-size:13px;font-weight:bold;line-height:22px;">&#9889;</span>';
-            var richIcon  = getNativeIcon(['StarMenuTabIconAll', 'SearchBtnIcon', 'ButtonIconMagnifier'], '22px') ||
-                '<span style="font-size:13px;font-weight:bold;line-height:22px;">&#8862;</span>';
-            var modeTitleRich  = safeLoca("LAB", "Filter", "Удобный UI (каталог с поиском): ВКЛ");
-            var modeTitleQuick = safeLoca("LAB", "Filter", "Удобный UI (каталог с поиском): ВЫКЛ — быстрый ввод");
+            var richIcon  = Design.icon(['StarMenuTabIconAll', 'SearchBtnIcon', 'ButtonIconMagnifier'], 20, 20) || '<span>&#8862;</span>';
+            var catalogHint    = safeLoca('LAB', 'SelectTradeResources', '') + ' (' + safeLoca('LAB', 'Search', 'Search') + '): ';
+            var modeTitleRich  = catalogHint + safeLoca('LAB', 'YES', 'YES');
+            var modeTitleQuick = catalogHint + safeLoca('LAB', 'NO', 'NO');
             var inputModeSwitch =
-                    '<div style="float:right;margin-top:18px;margin-right:4px;" class="st-mode-btn-group">' +
-                    '  <button type="button" class="st-mode-icon-btn st-mode-toggle' + (!isClassic ? ' active' : '') + '" id="' + UIMap.ids.modeRichBtn + '" data-title-on="' + escAttr(modeTitleRich) + '" data-title-off="' + escAttr(modeTitleQuick) + '" title="' + escAttr(isClassic ? modeTitleQuick : modeTitleRich) + '">' +
-                    '    ' + richIcon +
-                    '  </button>' +
-                    '</div>';
+                '<button type="button" class="st-btn st-sm st-icon' + (!isClassic ? ' active' : '') + '" id="' + UIMap.ids.modeRichBtn + '"' +
+                ' data-title-on="' + escAttr(modeTitleRich) + '" data-title-off="' + escAttr(modeTitleQuick) + '"' +
+                ' title="' + escAttr(isClassic ? modeTitleQuick : modeTitleRich) + '">' + richIcon + '</button>';
 
-            var modeRow = '<div style="margin-bottom:8px;display:block;white-space:nowrap;">' + inputModeSwitch + marketBtn + friendBtn + modeLabel + '<div style="clear:both;"></div></div>';
+            var settingsBtn =
+                '<button type="button" class="st-btn st-sm st-icon FT_SettingsBtn' + (isSettingsOpen() ? ' active' : '') + '"' +
+                ' title="' + escAttr(safeLoca('LAB', 'ToggleOptionsPanel', 'Settings')) + '">' +
+                (Design.icon('OptionsButtonOptions', 22, 22) || '<span>&#9881;</span>') + '</button>';
+
+            // Info bar: mode switch and slot status on the left, input mode on the right.
+            var infoBar =
+                '<div class="st-info">' +
+                '<div class="st-tools">' + inputModeSwitch + settingsBtn + '</div>' +
+                '<div class="st-infol">' + modeSwitch +
+                '<span id="' + UIMap.ids.slotInfo + '" class="st-it"></span>' +
+                '<span id="' + UIMap.ids.selectCounter + '" class="st-it"></span>' +
+                '</div>' +
+                '</div>';
 
             var tableHeadHtml = createTableRow([
-                [4, safeLoca("QUL", "DaiTheProposal", "Предложение")],
-                [4, safeLoca("LAB", "Cost", "Стоимость")],
-                [2, '<span id="tableHeader">' + safeLoca("LAB", isMarket ? "Lot" : "Friends", isMarket ? "Лот" : "Друг") + '</span>'],
-                [2, safeLoca('LAB', 'Tasks', 'Действия')]
+                [4, safeLoca('QUL', 'DaiTheProposal', 'Offer')],
+                [4, safeLoca('LAB', 'Cost', 'Cost')],
+                [2, '<span id="tableHeader">' + escAttr(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? 'Lot' : 'Friends')) + '</span>'],
+                [2, '<label class="st-check st-check-all" title="' + escAttr(safeLoca('TOT', 'SelectAllTip', '')) + '">' +
+                    '<input type="checkbox" class="FT_SelectAllChk"><span class="st-check-box"></span>' +
+                    '<span class="st-check-text">' + escAttr(safeLoca('LAB', 'Select', 'Select') + ' ' + safeLoca('LAB', 'All', 'All')) + '</span></label>']
             ], true);
 
             var $modal = $('#' + UIMap.ids.modalData);
-            $modal.append(
-                '<div class="container-fluid">' +
-                modeRow +
-                '<div style="margin-bottom:5px;padding:4px 8px;background:rgba(0,0,0,0.08);border-radius:4px;font-size:12px;">' +
-                '<span id="' + UIMap.ids.slotInfo + '"></span>' +
-                '<span id="' + UIMap.ids.selectCounter + '" style="float: right"></span>' +
-                '</div>' +
-                tableHeadHtml +
-                '</div>'
-            );
+            $modal.append('<div class="container-fluid">' + infoBar + '<div class="st-setw"></div><div class="st-grid"><div class="st-ghead">' + tableHeadHtml + '</div></div></div>');
 
-            $modal.find('.container-fluid').append('<div class="' + UIMap.classes.addRowContainer + '"></div>');
+            // Table: header, input row, then the sortable list of lots.
+            var $grid = $modal.find('.st-grid');
+            $grid.append('<div class="' + UIMap.classes.addRowContainer + '"></div>');
             addTradeRow(SettingsService.getTradeModeType());
-            $modal.find('.container-fluid').append('<div class="' + UIMap.classes.tradesContainer + '"></div>');
+            $grid.append('<div class="' + UIMap.classes.tradesContainer + '"></div>');
+            $grid.find('.' + UIMap.classes.tradesContainer).on('scroll', Design.hideTip);
+            renderSettings();
 
+            Design.flushIcons();
             var remaining = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : 0;
             renderSlotInfo(remaining);
             updateSelectCounter(remaining);
@@ -2406,31 +2487,59 @@ var ShortcutTrader = (function () {
             }
             if (rows.length) $container.append(rows.join(''));
 
+            Design.flushIcons();
             var remaining = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : 0;
             renderSlotInfo(remaining);
             updateSelectCounter(remaining);
+            fitTable();
         }
 
         function renderFooter() {
             var $footer = $('#' + UIMap.ids.modal).find('.modal-footer');
+            var sendTxt = clientGetText('btn_submit', safeLoca('LAB', 'Trade', 'Send'));
 
-            // Counter label sits between the two action buttons so it's visible
-            // while the user is selecting rows.
-            $footer.prepend([
-                createButton(UIMap.classes.resetBtn      + ' btn-warning', getText('btn_reset')),
-                createButton(UIMap.classes.sendAllBtn    + ' btn-success', getText('btn_submit') + ' ' + loca.GetText("LAB", "All")),
-                createButton(UIMap.classes.selectAllBtn  + ' btn-success', getText('btn_submit') + ' ' + loca.GetText("LAB", "SelectedResource")),
-                createButton(UIMap.classes.saveTemplateBtn + ' btn-primary pull-left', getText('save_template')),
-                createButton(UIMap.classes.loadTemplateBtn + ' btn-primary pull-left', getText('load_template'))
-            ]);
+            // Buff Manager footer: templates on the left, actions on the right.
+            $footer.html(
+                '<div class="st-fl">' +
+                Design.btn(UIMap.classes.saveTemplateBtn, 'IconMailWrite', 24, 24,
+                    safeLoca('LAB', 'Save', clientGetText('save_template')), clientGetText('save_template')) +
+                Design.btn(UIMap.classes.loadTemplateBtn, 'ChangeLogIcon', 24, 23,
+                    safeLoca('LAB', 'Select', clientGetText('load_template')), clientGetText('load_template')) +
+                '</div>' +
+                '<div class="st-frt">' +
+                Design.btn(UIMap.classes.resetBtn, 'ButtonIconThrowAway', 24, 23, clientGetText('btn_reset')) +
+                Design.btn(UIMap.classes.selectAllBtn + ' st-act', 'ButtonIconAcceptLoot', 36, 20, sendTxt,
+                    sendTxt + ' ' + lbl(safeLoca('LAB', 'SelectedResource', '')), '<span class="st-badge">0</span>') +
+                Design.btn('btnClose', 'Close', 20, 18, safeLoca('LAB', 'Close', 'Close'), '', '', 'data-dismiss="modal"') +
+                '</div>'
+            );
+            Design.flushIcons();
+            updateSelectCounter();
+        }
+
+        // Keeps the dialog inside the window: the list of lots gets the remaining
+        // height and the header follows its scrollbar (Buff Manager fitTable).
+        function fitTable() {
+            try {
+                var $m = $('#' + UIMap.ids.modal);
+                if (!$m.length || !$m.is(':visible')) return;
+                var tb  = $m.find('.' + UIMap.classes.tradesContainer)[0];
+                var dlg = $m.find('.modal-dialog')[0];
+                if (!tb || !dlg) return;
+                var winH   = Number($(window).height()) || 700;
+                var chrome = dlg.offsetHeight - tb.offsetHeight;
+                tb.style.maxHeight = Math.max(150, Math.min(520, winH - 60 - chrome)) + 'px';
+                var sw = tb.offsetWidth - tb.clientWidth;
+                $m.find('.st-ghead, .st-grid .' + UIMap.classes.addRowContainer)
+                    .css('padding-right', (sw > 0 ? sw : 0) + 'px');
+            } catch (e) {}
         }
 
         function updateModeButtons() {
             var isMarket = SettingsService.isMarketModeON();
-            $('#' + UIMap.ids.modeMarketBtn).css('opacity', isMarket  ? '1' : '0.4');
-            $('#' + UIMap.ids.modeFriendBtn).css('opacity', !isMarket ? '1' : '0.4');
-            $('#tableHeader').text(loca.GetText("LAB", isMarket ? "Lot" : "Friends"));
-            $('#' + UIMap.ids.modeFriendLbl).text(loca.GetText("LAB", isMarket ? "Marketplace" : "Friends"));
+            $('#' + UIMap.ids.modeMarketBtn).toggleClass('st-act', isMarket);
+            $('#' + UIMap.ids.modeFriendBtn).toggleClass('st-act', !isMarket);
+            $('#tableHeader').text(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? 'Lot' : 'Friends'));
         }
 
         function renderSlotInfo(remaining) {
@@ -2442,39 +2551,66 @@ var ShortcutTrader = (function () {
             var maxCoins  = SlotCapacity.getMaxCoinsSlots();
             var total     = maxCoins + 1;
             var used      = total - remaining;
-            var color     = remaining === 0 ? '#ff6b6b' : remaining <= 2 ? '#ffc048' : '#55efc4';
-            var warn      = remaining === 0
-                ? ' &nbsp;<span style="color:#ff6b6b;font-weight:bold;">&#9888; ' + safeLoca("LAB", "NoSlots", "Нет мест!") + '</span>'
-                : ' &nbsp;<span style="color:#b29875;">(' + safeLoca("LAB", "Available", "Доступно") + ': ' + remaining + ')</span>';
+            var cls  = remaining === 0 ? 'st-bad' : remaining <= 2 ? 'st-warn' : 'st-good';
+            var warn = remaining === 0
+                ? ' <span class="st-bad">&#9888; ' + escAttr(safeLoca('LAB', 'NoSlots', 'NoSlots')) + '</span>'
+                : ' <span class="st-dim">(' + escAttr(lbl(safeLoca('LAB', 'Available', 'Available'))) + ': ' + remaining + ')</span>';
 
             $('#' + UIMap.ids.slotInfo)
                 .show()
-                .html('<span style="color:#ffd88a;font-weight:bold;">' + safeLoca("LAB", "Slot", "Место") + ': </span>' +
-                    '<strong style="color:' + color + ';font-size:12px;">' + used + ' / ' + total + '</strong>' + warn);
+                .html(Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 20, 18) +
+                    escAttr(lbl(safeLoca('LAB', 'Slot', 'Slot'))) + ': <b class="' + cls + '">' + used + ' / ' + total + '</b>' + warn);
+            Design.flushIcons();
+        }
+
+        // The "select all" box in the table header follows the row checkboxes.
+        function syncSelectAll($boxes, checked, remaining) {
+            var $all = $('#' + UIMap.ids.modal).find('.FT_SelectAllChk');
+            if (!$all.length) return;
+            var total = $boxes.length;
+            var limit = SettingsService.isMarketModeON()
+                ? Math.min(total, remaining !== undefined ? remaining : SlotCapacity.getRemainingMarketCapacity()) : total;
+            $all.prop('disabled', limit <= 0 && checked === 0)
+                .prop('checked', checked > 0 && checked >= limit);
+            $all.closest('.st-check').toggleClass('st-part', checked > 0 && checked < limit);
         }
 
         function updateSelectCounter(remaining) {
             var $counter = $('#' + UIMap.ids.selectCounter);
+            var $boxes   = $('.' + UIMap.classes.selectTrade);
+            var checked  = $boxes.filter(':checked').length;
+            var isMarket = SettingsService.isMarketModeON();
 
-            if (!SettingsService.isMarketModeON()) {
+            if (isMarket && remaining === undefined) {
+                remaining = SlotCapacity.getRemainingMarketCapacity();
+            }
+
+            // Selected rows are highlighted; the footer buttons follow the selection.
+            $boxes.each(function () {
+                $(this).closest('.row').toggleClass('st-sel', !!this.checked);
+            });
+            var $m = $('#' + UIMap.ids.modal);
+            $m.find('.' + UIMap.classes.selectAllBtn).prop('disabled', checked === 0)
+                .find('.st-badge').text(checked);
+            syncSelectAll($boxes, checked, remaining);
+
+            if (!isMarket) {
                 $counter.text('');
-                $('.' + UIMap.classes.selectTrade).prop('disabled', false);
+                $boxes.prop('disabled', false);
                 return;
             }
 
-            if (remaining === undefined) remaining = SlotCapacity.getRemainingMarketCapacity();
-            var $boxes    = $('.' + UIMap.classes.selectTrade);
-            var checked   = $boxes.filter(':checked').length;
-
-            var color = checked === 0 ? '#f7e2be'
-                : checked < remaining ? '#55efc4'
-                    : checked === remaining ? '#ffc048'
-                        : '#ff6b6b';
+            var cls = checked === 0 ? ''
+                : checked < remaining ? 'st-good'
+                : checked === remaining ? 'st-warn'
+                : 'st-bad';
 
             $counter.html(
-                safeLoca("LAB", "OrdersWaiting", "Выбрано") + ': <strong style="color:' + color + ';font-size:12px;">' +
-                checked + ' / ' + remaining + '</strong>'
+                Design.icon('CheckMarkYellow', 18, 18) +
+                escAttr(lbl(safeLoca('LAB', 'SelectedResource', 'Selected'))) + ': <b' + (cls ? ' class="' + cls + '"' : '') + '>' +
+                checked + ' / ' + remaining + '</b>'
             );
+            Design.flushIcons();
 
             $boxes.each(function () {
                 if (!$(this).prop('checked')) {
@@ -2516,7 +2652,7 @@ var ShortcutTrader = (function () {
             });
             if (items.length > 5) {
                 $menu.append('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                    escAttr(safeLoca("LAB", "Filter", "Поиск...")) + '"></div>');
+                    escAttr(safeLoca("LAB", "Filter", 'Filter')) + '"></div>');
             }
 
             for (var j = 0; j < items.length; j++) {
@@ -2567,8 +2703,8 @@ var ShortcutTrader = (function () {
                 var offerItemName = offerItemInfo ? offerItemInfo.localizedName : getItemLocalizedName(_selectedOfferRes);
                 var offerSlotBtn  = $('<div>', {
                     id:        UIMap.ids.offerSlotBtn,
-                    'class':   'st-slot-btn',
-                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')',
+                    'class':   'st-slot-btn st-btn st-sm st-icon',
+                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", 'Select') + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedOfferRes, null, '20px')
                 });
@@ -2577,8 +2713,8 @@ var ShortcutTrader = (function () {
                 var costItemName = costItemInfo ? costItemInfo.localizedName : getItemLocalizedName(_selectedCostRes);
                 var costSlotBtn  = $('<div>', {
                     id:        UIMap.ids.costSlotBtn,
-                    'class':   'st-slot-btn',
-                    title:     costItemName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')',
+                    'class':   'st-slot-btn st-btn st-sm st-icon',
+                    title:     costItemName + ' (' + safeLoca("LAB", "Select", 'Select') + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedCostRes, null, '20px')
                 });
@@ -2597,7 +2733,7 @@ var ShortcutTrader = (function () {
                     friendItems.push({ value: friends[f].id, label: friends[f].name });
                 }
                 if (!friendItems.length) {
-                    friendItems.push({ value: 0, label: safeLoca("LAB", "None", "Нет") });
+                    friendItems.push({ value: 0, label: safeLoca("LAB", "GuildQuestNone", safeLoca("LAB", "NO", 'None')) });
                 }
                 targetDropdown = createSettlersDropdown(UIMap.ids.friendSelector(mode), friendItems, '140px');
             } else {
@@ -2609,15 +2745,15 @@ var ShortcutTrader = (function () {
             }
 
             var addBtnImg = '';
-            try { addBtnImg = getImageTag('AvatarAdd', '18px'); } catch (e) {}
+            addBtnImg = Design.icon('AvatarAdd', 20, 20);
             if (!addBtnImg) {
                 addBtnImg = '<span>+</span>';
             }
 
             var addBtn = $('<div>', {
                 id:        UIMap.classes.addTradeBtn,
-                'class':   UIMap.classes.addTradeBtn + ' st-add-btn',
-                title:     safeLoca("LAB", "Add", "Добавить лот"),
+                'class':   UIMap.classes.addTradeBtn + ' st-add-btn st-btn st-sm st-icon',
+                title:     safeLoca("LAB", "TradeOfferAdd", safeLoca("LAB", "OK", 'Add')),
                 html:      addBtnImg
             });
 
@@ -2634,26 +2770,25 @@ var ShortcutTrader = (function () {
             ], false);
 
             $('#' + UIMap.ids.modalData + ' .container-fluid .' + UIMap.classes.addRowContainer).append(row);
+            Design.flushIcons();
         }
 
         function renderTradeRow(item, index) {
             var delBtn = $('<div>', {
-                'class':   UIMap.classes.deleteTrade,
+                'class':      UIMap.classes.deleteTrade + ' st-del',
                 'data-index': index,
-                title:     safeLoca("LAB", "Delete", "Удалить"),
-                css:       { cursor: 'pointer', display: 'inline-block', verticalAlign: 'middle' },
-                html:      getItemIconTag('Close', null, '25px')
+                title:        safeLoca('LAB', 'Delete', 'Delete'),
+                html:         Design.has('Close') ? '' : getItemIconTag('Close', null, '20px')
             });
 
             var sendBtn = $('<div>', {
-                'class':   UIMap.classes.sendTrade,
+                'class':      UIMap.classes.sendTrade + ' st-ico-btn',
                 'data-index': index,
-                title:     safeLoca("LAB", "Trade", "Отправить лот"),
-                css:       { cursor: 'pointer', display: 'inline-block', verticalAlign: 'middle', marginRight: '8px' },
-                html:      getItemIconTag('Trade', null, '25px')
+                title:        safeLoca('LAB', 'Trade', 'Trade'),
+                html:         Design.icon('Trade', 24, 22) || getItemIconTag('Trade', null, '22px')
             });
 
-            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca("LAB", "Select", "Выбрать") })
+            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca('LAB', 'Select', 'Select') })
                 .append($('<input>', {
                     type:         'checkbox',
                     'class':      UIMap.classes.selectTrade,
@@ -2661,20 +2796,20 @@ var ShortcutTrader = (function () {
                 }))
                 .append('<span class="st-check-box"></span>');
 
-            var actions = $('<div>', { css: { 'white-space': 'nowrap', 'line-height': '24px' } })
-                .append(sendBtn, checkBox, delBtn);
+            var actions = $('<div>', { 'class': 'st-acts' }).append(checkBox, sendBtn, delBtn);
 
-            var offerIconTag = getItemIconTag(item.offerResName, null, '22px');
-            var costIconTag  = getItemIconTag(item.costResName, null, '22px');
-            var offerName    = getItemLocalizedName(item.offerResName);
-            var costName     = getItemLocalizedName(item.costResName);
+            var offerName = getItemLocalizedName(item.offerResName);
+            var costName  = getItemLocalizedName(item.costResName);
 
-            var offerView = '<span title="' + offerName + '" style="display:inline-block;vertical-align:middle;white-space:nowrap;">' +
-                offerIconTag + '<span style="vertical-align:middle;margin-left:5px;font-weight:bold;color:#ffd88a;font-size:12px;">' + item.offerResAmount + '</span></span>';
-            var costView  = '<span title="' + costName + '" style="display:inline-block;vertical-align:middle;white-space:nowrap;">' +
-                costIconTag + '<span style="vertical-align:middle;margin-left:5px;font-weight:bold;color:#ffd88a;font-size:12px;">' + item.costResAmount + '</span></span>';
+            // Icon, amount and name, like the buff column of the Buff Manager table.
+            var offerView = '<span class="st-res" title="' + escAttr(offerName) + '">' +
+                getItemIconTag(item.offerResName, null, '22px') + '<b>' + escAttr(item.offerResAmount) + '</b>' +
+                '<span class="st-rn">' + escAttr(offerName) + '</span></span>';
+            var costView  = '<span class="st-res" title="' + escAttr(costName) + '">' +
+                getItemIconTag(item.costResName, null, '22px') + '<b>' + escAttr(item.costResAmount) + '</b>' +
+                '<span class="st-rn">' + escAttr(costName) + '</span></span>';
 
-            var targetView = '<span style="vertical-align:middle;font-size:12px;font-weight:600;">' + formatFraction(item.UserName) + '</span>';
+            var targetView = '<span class="st-tv">' + escAttr(formatFraction(item.UserName)) + '</span>';
 
             return createTableRow([
                 [4, offerView],
@@ -2690,7 +2825,7 @@ var ShortcutTrader = (function () {
             var optHtml = [], menuHtml = [];
             var selLabel = '', firstLabel = '';
             menuHtml.push('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                escAttr(safeLoca("LAB", "Filter", "Поиск...")) + '"></div>');
+                escAttr(safeLoca("LAB", "Filter", 'Filter')) + '"></div>');
             for (var c = 0; c < categories.length; c++) {
                 var cat = categories[c];
                 optHtml.push('<optgroup label="' + escAttr(cat.localizedCategoryName) + '">');
@@ -2732,10 +2867,6 @@ var ShortcutTrader = (function () {
             });
         }
 
-        function createButton(classes, text) {
-            return $('<button>').addClass('btn ' + classes).text(text);
-        }
-
         return {
             renderHeader:        renderHeader,
             renderBody:          renderBody,
@@ -2744,7 +2875,11 @@ var ShortcutTrader = (function () {
             renderTradeRow:      renderTradeRow,
             renderSlotInfo:      renderSlotInfo,
             updateModeButtons:   updateModeButtons,
-            updateSelectCounter: updateSelectCounter
+            updateSelectCounter: updateSelectCounter,
+            fitTable:            fitTable,
+            renderTitle:         renderTitle,
+            toggleSettings:      toggleSettings,
+            renderSettings:      renderSettings
         };
     })();
 
@@ -2773,7 +2908,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.offerSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", 'Select') + ')');
                     }, _selectedOfferRes);
                 })
                 .off('click', '#' + UIMap.ids.costSlotBtn)
@@ -2784,7 +2919,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.costSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", 'Select') + ')');
                     }, _selectedCostRes);
                 })
                 .off('click', '#' + UIMap.ids.modeRichBtn)
@@ -2797,6 +2932,7 @@ var ShortcutTrader = (function () {
                     closeSelectMenus();
                     $('.' + UIMap.classes.addRowContainer).empty();
                     UIRenderer.addTradeRow(SettingsService.getTradeModeType());
+                    UIRenderer.fitTable();
                 })
                 .off('change', '[id^="' + UIMap.ids.offerSelectStr + '"]')
                 .on('change',  '[id^="' + UIMap.ids.offerSelectStr + '"]', function () {
@@ -2915,8 +3051,6 @@ var ShortcutTrader = (function () {
             $modal
                 .off('click', '.' + UIMap.classes.resetBtn)
                 .on('click',  '.' + UIMap.classes.resetBtn, handleReset)
-                .off('click', '.' + UIMap.classes.sendAllBtn)
-                .on('click',  '.' + UIMap.classes.sendAllBtn, handleSubmitAll)
                 .off('click', '.' + UIMap.classes.selectAllBtn)
                 .on('click',  '.' + UIMap.classes.selectAllBtn, handleSubmitAllSelected)
                 .off('click', '.' + UIMap.classes.saveTemplateBtn)
@@ -2925,6 +3059,31 @@ var ShortcutTrader = (function () {
                 .on('click',  '.' + UIMap.classes.loadTemplateBtn, handleLoadTemplate);
 
             $('.' + UIMap.classes.tradesContainer).sortable({ items: '.row', update: handleSortTrades });
+
+            Design.bindTips($modal);
+
+            // "Select all" in the table header ticks rows up to the free market slots.
+            $modalData.off('change.stAll').on('change.stAll', '.FT_SelectAllChk', function () {
+                var $boxes = $('.' + UIMap.classes.selectTrade);
+                if (!$(this).prop('checked')) {
+                    $boxes.prop('checked', false);
+                } else {
+                    var limit = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : $boxes.length;
+                    var n = $boxes.filter(':checked').length;
+                    $boxes.each(function () {
+                        if (n >= limit) return false;
+                        if (!this.checked) { this.checked = true; n++; }
+                    });
+                }
+                UIRenderer.updateSelectCounter();
+            });
+            $modalData.off('click.stSet').on('click.stSet', '.FT_SettingsBtn', function () { UIRenderer.toggleSettings(); });
+            $modalData.off('click.stDelay').on('click.stDelay', '.FT_DelaySeg', function () {
+                SettingsService.setSendDelay($(this).attr('data-v'));
+                UIRenderer.renderSettings();
+            });
+            $modal.off('shown.bs.modal.stFit').on('shown.bs.modal.stFit', function () { UIRenderer.fitTable(); });
+            $(window).off('resize.stFit').on('resize.stFit', function () { UIRenderer.fitTable(); });
         }
 
         function handleCheckboxChange() {
@@ -3022,16 +3181,16 @@ var ShortcutTrader = (function () {
         }
 
         function handleReset() {
+            var wasMarket = SettingsService.isMarketModeON();
             SettingsService.resetState();
             SettingsService.saveSettings();
+            UIRenderer.renderTitle('');
+            if (!wasMarket) {
+                UIRenderer.updateModeButtons();
+                $('.' + UIMap.classes.addRowContainer).empty();
+                UIRenderer.addTradeRow(SettingsService.getTradeModeType());
+            }
             UIRenderer.renderBody();
-        }
-
-        function handleSubmitAll() {
-            var trades = SettingsService.getCurrentTrades();
-            if (!trades.length) return;
-            $('#' + UIMap.ids.modal).modal('hide');
-            TradeService.send(trades);
         }
 
         function handleSubmitAllSelected() {
@@ -3095,7 +3254,7 @@ var ShortcutTrader = (function () {
             }
 
             var slots           = [];
-            var queue           = new TimedQueue(SCRIPT_CONST.TRADE_QUEUE_DELAY);
+            var queue           = new TimedQueue(SettingsService.getSendDelay());
             var successCount    = 0;
             var totalTrades     = filtered.length;
             var playerResources = game.gi.mCurrentPlayerZone.GetResources(game.gi.mHomePlayer);
@@ -3436,25 +3595,25 @@ var ShortcutTrader = (function () {
 
     var TradeNotify = {
         alertCannotAfford: function () {
-            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', 'Недостаточно ресурсов на складе!'));
+            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', 'CannotAffordSendTrade'));
         },
         alertAddFriend: function () {
-            game.showAlert(safeLoca('QUL', 'SocialMedium8', 'Друзья') + ' ' + safeLoca('LAB', 'AddFriend', 'Добавить друга'));
+            game.showAlert(safeLoca('LAB', 'Friends', 'Friends') + ': ' + safeLoca('LAB', 'AddFriend', 'AddFriend'));
         },
         alertNoSlots: function () {
-            game.showAlert(safeLoca('LAB', 'NoSlots', 'Нет свободных торговых слотов!'));
+            game.showAlert(safeLoca('LAB', 'NoSlots', 'NoSlots'));
         },
         alertSlotsTrimmed: function (req, allowed) {
             game.showAlert(
-                safeLoca('LAB', 'OrdersWaiting', 'Заказов ожидает') + ': ' + req + '. ' +
-                safeLoca('LAB', 'RemainingItemsPerPlayer', 'Разрешено слотов') + ': ' + allowed
+                safeLoca('LAB', 'OrdersWaiting', String(req), [req]) + ' ' +
+                safeLoca('LAB', 'RemainingItemsPerPlayer', String(allowed), [allowed])
             );
         },
         showSuccess: function (trade, success, total) {
-            var msg = safeLoca('LAB', 'TradeOffer', 'Предложение сделки') + ' ';
+            var msg = safeLoca('LAB', 'TradeOffer', 'TradeOffer') + ' ';
             msg += trade.userId === 0
-                ? safeLoca('MES', 'TradeInitiated', 'выставлено на рынок')
-                : safeLoca('LAB', 'User', 'Игрок') + ': ' + trade.UserName;
+                ? safeLoca('MES', 'TradeInitiated', 'TradeInitiated')
+                : safeLoca('LAB', 'User', 'User') + ': ' + trade.UserName;
             msg += ' (' + success + '/' + total + ')';
             game.showAlert(msg);
         }
@@ -3465,11 +3624,11 @@ var ShortcutTrader = (function () {
     function OpenShortCutTraderModal() {
         try {
             if (!game.gi.isOnHomzone()) {
-                game.showAlert(getText('not_home', null) || 'Вы должны быть на домашнем острове!');
+                game.showAlert(clientGetText('not_home', 'Not home'));
                 return;
             }
 
-            StyleManager.inject();
+            Design.inject();
 
             var state = SettingsService.getState();
             if (state.tradesData.zone_id !== game.gi.mCurrentViewedZoneID) SettingsService.resetState();
@@ -3479,11 +3638,18 @@ var ShortcutTrader = (function () {
             $('#FT_ItemPickerModal').remove();
 
             createModalWindow(UIMap.ids.modal, SCRIPT_CONST.NAME);
-            $('#' + UIMap.ids.modal).find('.modal-content').css({ 'border': 'none', 'box-shadow': 'none' });
+            var $win = $('#' + UIMap.ids.modal).addClass('st-ui');
+            $win.find('.modal-content').css({ 'border': 'none', 'box-shadow': 'none' });
+            // Buff Manager header: icon title, template tag and an own close button.
+            var $head = $win.find('.modal-header');
+            $head.children('a').remove();
+            $head.find('.templateFile').remove();
+            $head.append('<button type="button" class="st-x" data-dismiss="modal" title="' +
+                escAttr(safeLoca('LAB', 'Close', 'Close')) + '"></button>');
+            UIRenderer.renderTitle('');
 
             buildTemplates = new SaveLoadTemplate('short_trade', function (data, name) {
-                $("#" + UIMap.ids.modal + " .templateFile")
-                    .html("{0} ({1}: {2})".format('&nbsp;'.repeat(5), safeLoca("LAB", "AvatarCurrentSelection", "Текущий выбор"), name));
+                UIRenderer.renderTitle(name);
                 if (SettingsService.isMarketModeON()) {
                     data.friendsTrades = state.tradesData.friendsTrades;
                 } else {
