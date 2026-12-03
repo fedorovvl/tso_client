@@ -3,11 +3,403 @@ var ShortcutTrader = (function () {
     // Clean up any stale injected styles or modal nodes from previous reloads
     try {
         $('#FT_TraderSettlersStyle').remove();
-        $('#FT_TraderSettlersStyle2').remove();
         $('#FT_TraderSettlersIcons').remove();
         $('#FT_FriendTraderModal').remove();
         $('#FT_ItemPickerModal').remove();
     } catch (e) {}
+
+    // ─── Localization (native game loca + multi-language fallbacks) ─────────
+
+    var TRANSLATIONS = {
+        'en-uk': {
+            cat_WarehouseTab1: 'Basic',
+            cat_WarehouseTab2: 'Improved',
+            cat_WarehouseTab3: 'Advanced',
+            cat_WarehouseTab4: 'Expert',
+            cat_WarehouseTab5: 'Military',
+            cat_WarehouseTab6: 'Event',
+            cat_WarehouseTab7: 'Collectibles',
+            cat_WarehouseTab8: 'Elite',
+            cat_Buffs:         'Buffs',
+            cat_Adventures:    'Adventures',
+            cat_Buildings:     'Buildings',
+            fill_deposit:      'Add to deposit',
+            select_item:       'Select item',
+            search_placeholder:'Search...',
+            available:         'Available',
+            available_only:    'In stock only',
+            include_star:      'Include Star Menu stock',
+            star_menu:         'Star',
+            confirm:           'Confirm',
+            close:             'Close',
+            offer:             'Offer',
+            cost:              'Cost',
+            loading:           'Loading...',
+            all:               'All',
+            not_found:         'Nothing found',
+            current_selection: 'Current selection',
+            seconds_short:     '{0} s',
+            send_delay:        'Delay between orders:',
+            catalog_ui_on:     'Catalog UI (picker with search): ON',
+            catalog_ui_off:    'Catalog UI (picker with search): OFF — quick input',
+            settings:          'Settings',
+            lot:               'Lot',
+            friends:           'Friends',
+            select_all:        'Select all',
+            no_slots:          'No free slots!',
+            slot:              'Slot',
+            selected:          'Selected',
+            click_select:      'Click to select',
+            none:              'None',
+            add_lot:           'Add',
+            delete:            'Delete',
+            send_lot:          'Send',
+            select:            'Select',
+            cannot_afford:     'Not enough resources!',
+            add_friend:        'Add friend',
+            orders_waiting:    'Orders waiting',
+            allowed_slots:     'Allowed slots',
+            trade_offer:       'Trade offer',
+            trade_initiated:   'placed on market',
+            player:            'Player',
+            not_home:          'Not your home zone!'
+        },
+        'ru-ru': {
+            cat_WarehouseTab1: 'Базовые',
+            cat_WarehouseTab2: 'Улучшенные',
+            cat_WarehouseTab3: 'Усовершенствованные',
+            cat_WarehouseTab4: 'Искусные',
+            cat_WarehouseTab5: 'Войска',
+            cat_WarehouseTab6: 'Событие',
+            cat_WarehouseTab7: 'Коллекции',
+            cat_WarehouseTab8: 'Элита',
+            cat_Buffs:         'Усилители',
+            cat_Adventures:    'Приключения',
+            cat_Buildings:     'Здания',
+            fill_deposit:      'Добавить к залежи',
+            select_item:       'Выбор товара',
+            search_placeholder:'Поиск...',
+            available:         'В наличии',
+            available_only:    'Только в наличии',
+            include_star:      'Учитывать запасы в звездном меню',
+            star_menu:         'Звезда',
+            confirm:           'Подтвердить',
+            close:             'Закрыть',
+            offer:             'Предложение',
+            cost:              'Стоимость',
+            loading:           'Загрузка...',
+            all:               'Все',
+            not_found:         'Ничего не найдено',
+            current_selection: 'Текущий выбор',
+            seconds_short:     '{0} сек',
+            send_delay:        'Пауза между ордерами:',
+            catalog_ui_on:     'Удобный UI (каталог с поиском): ВКЛ',
+            catalog_ui_off:    'Удобный UI (каталог с поиском): ВЫКЛ — быстрый ввод',
+            settings:          'Настройки',
+            lot:               'Лот',
+            friends:           'Друзья',
+            select_all:        'Выбрать все',
+            no_slots:          'Нет свободных торговых слотов!',
+            slot:              'Место',
+            selected:          'Выбрано',
+            click_select:      'Нажмите для выбора',
+            none:              'Нет',
+            add_lot:           'Добавить лот',
+            delete:            'Удалить',
+            send_lot:          'Отправить лот',
+            select:            'Выбрать',
+            cannot_afford:     'Недостаточно ресурсов на складе!',
+            add_friend:        'Добавить друга',
+            orders_waiting:    'Заказов ожидает',
+            allowed_slots:     'Разрешено слотов',
+            trade_offer:       'Предложение сделки',
+            trade_initiated:   'выставлено на рынок',
+            player:            'Игрок',
+            not_home:          'Вы должны быть на домашнем острове!'
+        },
+        'de-de': {
+            cat_WarehouseTab1: 'Einfach',
+            cat_WarehouseTab2: 'Verbessert',
+            cat_WarehouseTab3: 'Gehoben',
+            cat_WarehouseTab4: 'Luxus',
+            cat_WarehouseTab5: 'Militär',
+            cat_WarehouseTab6: 'Event',
+            cat_WarehouseTab7: 'Sammelgegenstände',
+            cat_WarehouseTab8: 'Elite',
+            cat_Buffs:         'Förderungen',
+            cat_Adventures:    'Abenteuer',
+            cat_Buildings:     'Gebäude',
+            fill_deposit:      'Vorkommen auffüllen',
+            select_item:       'Artikel wählen',
+            search_placeholder:'Suche...',
+            available:         'Verfügbar',
+            available_only:    'Nur verfügbare',
+            include_star:      'Sternmenü-Bestand einbeziehen',
+            star_menu:         'Stern',
+            confirm:           'Bestätigen',
+            close:             'Schließen',
+            offer:             'Angebot',
+            cost:              'Kosten',
+            loading:           'Laden...',
+            all:               'Alle',
+            not_found:         'Nichts gefunden',
+            current_selection: 'Aktuelle Auswahl',
+            seconds_short:     '{0} Sek.',
+            send_delay:        'Pause zwischen Angeboten:',
+            catalog_ui_on:     'Katalog-UI (Auswahl mit Suche): EIN',
+            catalog_ui_off:    'Katalog-UI (Auswahl mit Suche): AUS — Schnelleingabe',
+            settings:          'Einstellungen',
+            lot:               'Posten',
+            friends:           'Freunde',
+            select_all:        'Alle auswählen',
+            no_slots:          'Keine freien Plätze!',
+            slot:              'Platz',
+            selected:          'Ausgewählt',
+            click_select:      'Zum Auswählen klicken',
+            none:              'Keine',
+            add_lot:           'Hinzufügen',
+            delete:            'Löschen',
+            send_lot:          'Senden',
+            select:            'Auswählen',
+            cannot_afford:     'Nicht genügend Rohstoffe!',
+            add_friend:        'Freund hinzufügen',
+            orders_waiting:    'Wartende Aufträge',
+            allowed_slots:     'Erlaubte Plätze',
+            trade_offer:       'Handelsangebot',
+            trade_initiated:   'auf den Markt gestellt',
+            player:            'Spieler',
+            not_home:          'Das ist nicht Ihre Heimatzone!'
+        },
+        'fr-fr': {
+            cat_WarehouseTab1: 'Basique',
+            cat_WarehouseTab2: 'Intermédiaire',
+            cat_WarehouseTab3: 'Avancé',
+            cat_WarehouseTab4: 'Expert',
+            cat_WarehouseTab5: 'Militaire',
+            cat_WarehouseTab6: 'Événement',
+            cat_WarehouseTab7: 'Objets à ramasser',
+            cat_WarehouseTab8: 'Élite',
+            cat_Buffs:         'Fortifiants',
+            cat_Adventures:    'Aventures',
+            cat_Buildings:     'Bâtiments',
+            fill_deposit:      'Ajouter au dépôt',
+            select_item:       'Choisir un objet',
+            search_placeholder:'Rechercher...',
+            available:         'Disponible',
+            available_only:    'En stock uniquement',
+            include_star:      'Inclure le stock du menu Étoile',
+            star_menu:         'Étoile',
+            confirm:           'Confirmer',
+            close:             'Fermer',
+            offer:             'Offre',
+            cost:              'Coût',
+            loading:           'Chargement...',
+            all:               'Tout',
+            not_found:         'Aucun résultat',
+            current_selection: 'Sélection actuelle',
+            seconds_short:     '{0} s',
+            send_delay:        'Délai entre les offres :',
+            catalog_ui_on:     'Catalogue UI (avec recherche) : ACTIVÉ',
+            catalog_ui_off:    'Catalogue UI (avec recherche) : DÉSACTIVÉ — saisie rapide',
+            settings:          'Paramètres',
+            lot:               'Lot',
+            friends:           'Amis',
+            select_all:        'Tout sélectionner',
+            no_slots:          'Aucun emplacement libre !',
+            slot:              'Emplacement',
+            selected:          'Sélectionné',
+            click_select:      'Cliquer pour choisir',
+            none:              'Aucun',
+            add_lot:           'Ajouter',
+            delete:            'Supprimer',
+            send_lot:          'Envoyer',
+            select:            'Choisir',
+            cannot_afford:     'Ressources insuffisantes !',
+            add_friend:        'Ajouter un ami',
+            orders_waiting:    'Ordres en attente',
+            allowed_slots:     'Emplacements autorisés',
+            trade_offer:       'Offre commerciale',
+            trade_initiated:   'mise sur le marché',
+            player:            'Joueur',
+            not_home:          'Ce n\'est pas votre île !'
+        },
+        'es-es': {
+            cat_WarehouseTab1: 'Básico',
+            cat_WarehouseTab2: 'Mejorado',
+            cat_WarehouseTab3: 'Avanzado',
+            cat_WarehouseTab4: 'Experto',
+            cat_WarehouseTab5: 'Militar',
+            cat_WarehouseTab6: 'Evento',
+            cat_WarehouseTab7: 'Coleccionables',
+            cat_WarehouseTab8: 'Élite',
+            cat_Buffs:         'Potenciadores',
+            cat_Adventures:    'Aventuras',
+            cat_Buildings:     'Edificios',
+            fill_deposit:      'Añadir al depósito',
+            select_item:       'Seleccionar artículo',
+            search_placeholder:'Buscar...',
+            available:         'Disponible',
+            available_only:    'Solo disponibles',
+            include_star:      'Incluir menú Estrella',
+            star_menu:         'Estrella',
+            confirm:           'Confirmar',
+            close:             'Cerrar',
+            offer:             'Oferta',
+            cost:              'Coste',
+            loading:           'Cargando...',
+            all:               'Todo',
+            not_found:         'No se encontró nada',
+            current_selection: 'Selección actual',
+            seconds_short:     '{0} s',
+            send_delay:        'Pausa entre ofertas:',
+            catalog_ui_on:     'UI de catálogo (con búsqueda): ACTIVADA',
+            catalog_ui_off:    'UI de catálogo (con búsqueda): DESACTIVADA — entrada rápida',
+            settings:          'Ajustes',
+            lot:               'Lote',
+            friends:           'Amigos',
+            select_all:        'Seleccionar todo',
+            no_slots:          '¡No hay espacios libres!',
+            slot:              'Espacio',
+            selected:          'Seleccionado',
+            click_select:      'Clic para elegir',
+            none:              'Ninguno',
+            add_lot:           'Añadir',
+            delete:            'Eliminar',
+            send_lot:          'Enviar',
+            select:            'Seleccionar',
+            cannot_afford:     '¡Recursos insuficientes!',
+            add_friend:        'Añadir amigo',
+            orders_waiting:    'Órdenes en espera',
+            allowed_slots:     'Espacios permitidos',
+            trade_offer:       'Oferta comercial',
+            trade_initiated:   'publicada en el mercado',
+            player:            'Jugador',
+            not_home:          '¡Esta no es tu isla!'
+        },
+        'pl-pl': {
+            cat_WarehouseTab1: 'Podstawowe',
+            cat_WarehouseTab2: 'Ulepszone',
+            cat_WarehouseTab3: 'Zaawansowane',
+            cat_WarehouseTab4: 'Mistrzowskie',
+            cat_WarehouseTab5: 'Wojsko',
+            cat_WarehouseTab6: 'Wydarzenie',
+            cat_WarehouseTab7: 'Kolekcje',
+            cat_WarehouseTab8: 'Elita',
+            cat_Buffs:         'Premie',
+            cat_Adventures:    'Przygody',
+            cat_Buildings:     'Budynki',
+            fill_deposit:      'Uzupełnij złoże',
+            select_item:       'Wybierz przedmiot',
+            search_placeholder:'Szukaj...',
+            available:         'Dostępne',
+            available_only:    'Tylko dostępne',
+            include_star:      'Uwzględnij menu Gwiazdy',
+            star_menu:         'Gwiazda',
+            confirm:           'Potwierdź',
+            close:             'Zamknij',
+            offer:             'Oferta',
+            cost:              'Koszt',
+            loading:           'Ładowanie...',
+            all:               'Wszystkie',
+            not_found:         'Nic nie znaleziono',
+            current_selection: 'Aktualny wybór',
+            seconds_short:     '{0} s',
+            send_delay:        'Przerwa między ofertami:',
+            catalog_ui_on:     'Widok katalogu (z wyszukiwaniem): WŁ.',
+            catalog_ui_off:    'Widok katalogu (z wyszukiwaniem): WYŁ. — szybki wpis',
+            settings:          'Ustawienia',
+            lot:               'Partia',
+            friends:           'Znajomi',
+            select_all:        'Zaznacz wszystko',
+            no_slots:          'Brak wolnych miejsc!',
+            slot:              'Miejsce',
+            selected:          'Wybrano',
+            click_select:      'Kliknij, aby wybrać',
+            none:              'Brak',
+            add_lot:           'Dodaj',
+            delete:            'Usuń',
+            send_lot:          'Wyślij',
+            select:            'Wybierz',
+            cannot_afford:     'Za mało zasobów!',
+            add_friend:        'Dodaj znajomego',
+            orders_waiting:    'Oczekujące oferty',
+            allowed_slots:     'Dostępne miejsca',
+            trade_offer:       'Oferta handlowa',
+            trade_initiated:   'wystawiona na rynek',
+            player:            'Gracz',
+            not_home:          'To nie jest twoja strefa domowa!'
+        },
+        'pt-br': {
+            cat_WarehouseTab1: 'Básico',
+            cat_WarehouseTab2: 'Avançado',
+            cat_WarehouseTab3: 'Superior',
+            cat_WarehouseTab4: 'Perito',
+            cat_WarehouseTab5: 'Militar',
+            cat_WarehouseTab6: 'Evento',
+            cat_WarehouseTab7: 'Colecionáveis',
+            cat_WarehouseTab8: 'Elite',
+            cat_Buffs:         'Catalisadores',
+            cat_Adventures:    'Aventuras',
+            cat_Buildings:     'Edifícios',
+            fill_deposit:      'Adicionar ao depósito',
+            select_item:       'Selecionar item',
+            search_placeholder:'Buscar...',
+            available:         'Disponível',
+            available_only:    'Apenas disponíveis',
+            include_star:      'Incluir estoque do Menu Estrela',
+            star_menu:         'Estrela',
+            confirm:           'Confirmar',
+            close:             'Fechar',
+            offer:             'Oferta',
+            cost:              'Custo',
+            loading:           'Carregando...',
+            all:               'Todos',
+            not_found:         'Nada encontrado',
+            current_selection: 'Seleção atual',
+            seconds_short:     '{0} s',
+            send_delay:        'Intervalo entre ofertas:',
+            catalog_ui_on:     'Catálogo UI (com busca): ATIVADO',
+            catalog_ui_off:    'Catálogo UI (com busca): DESATIVADO — entrada rápida',
+            settings:          'Configurações',
+            lot:               'Lote',
+            friends:           'Amigos',
+            select_all:        'Selecionar tudo',
+            no_slots:          'Sem espaços livres!',
+            slot:              'Espaço',
+            selected:          'Selecionado',
+            click_select:      'Clique para selecionar',
+            none:              'Nenhum',
+            add_lot:           'Adicionar',
+            delete:            'Excluir',
+            send_lot:          'Enviar',
+            select:            'Selecionar',
+            cannot_afford:     'Recursos insuficientes!',
+            add_friend:        'Adicionar amigo',
+            orders_waiting:    'Ordens aguardando',
+            allowed_slots:     'Espaços permitidos',
+            trade_offer:       'Oferta comercial',
+            trade_initiated:   'colocada no mercado',
+            player:            'Jogador',
+            not_home:          'Esta não é sua ilha!'
+        }
+    };
+
+    try {
+        if (typeof extendBaseLang === 'function') {
+            extendBaseLang(TRANSLATIONS, 'ShortcutTrader');
+        }
+    } catch (eLang) {}
+
+    function t(id) {
+        try {
+            if (typeof getText === 'function') {
+                var v = getText(id, 'ShortcutTrader');
+                if (v && v.indexOf('RES not found') !== 0) return v;
+            }
+        } catch (e) {}
+        var lang = (typeof gameLang === 'string' && TRANSLATIONS[gameLang]) ? gameLang : 'en-uk';
+        return TRANSLATIONS[lang][id] || TRANSLATIONS['en-uk'][id] || id;
+    }
 
     // ─── Constants & Configuration ───────────────────────────────────────────
 
@@ -51,9 +443,9 @@ var ShortcutTrader = (function () {
     function safeLoca(group, id, fallback) {
         try {
             if (typeof loca !== 'undefined' && loca && loca.GetText) {
-                var t = loca.GetText(group, id);
-                if (t && t.indexOf('[undefined') === -1 && t.indexOf('[missing') === -1) {
-                    return t;
+                var txt = loca.GetText(group, id);
+                if (txt && txt !== 'undefined' && txt.indexOf('[undefined') === -1 && txt.indexOf('[missing') === -1) {
+                    return txt;
                 }
             }
         } catch (e) {}
@@ -63,20 +455,9 @@ var ShortcutTrader = (function () {
     function getCategoryLocalizedName(catKey) {
         var translated = safeLoca("LAB", catKey, null);
         if (translated) return translated;
-        var fallbacks = {
-            'WarehouseTab1': 'Базовые',
-            'WarehouseTab2': 'Улучшенные',
-            'WarehouseTab3': 'Усовершенствованные',
-            'WarehouseTab4': 'Искусные',
-            'WarehouseTab5': 'Войска',
-            'WarehouseTab6': 'Событие',
-            'WarehouseTab7': 'Коллекции',
-            'WarehouseTab8': 'Элита',
-            'Buffs':         'Усилители',
-            'Adventures':    'Приключения',
-            'Buildings':     'Здания'
-        };
-        return fallbacks[catKey] || catKey;
+        var key = 'cat_' + catKey;
+        var fb = t(key);
+        return (fb && fb !== key) ? fb : catKey;
     }
 
     // Real FillDeposit_* buff names from gfx_settings (Buff name="FillDeposit_*").
@@ -165,31 +546,25 @@ var ShortcutTrader = (function () {
         sp('left', Math.round(left - o.left) + 'px');
     }
 
-    function getNativeIcon(names, size) {
-        if (typeof assets === 'undefined' || !assets || !assets.GetBitmapData) return '';
-        for (var i = 0; i < names.length; i++) {
-            try {
-                var bd = assets.GetBitmapData(names[i]);
-                if (isValidBitmap(bd)) return safeGetImage(bd, size);
-            } catch (e) {}
-        }
-        return '';
+    function cleanFillDepositLabel(str) {
+        var cleaned = String(str || '')
+            .replace(/\{\d+,?[A-Z]*\}/g, '')
+            .replace(/ед\.\s*ресурса/gi, '')
+            .replace(/[:\s]+$/, '')
+            .trim();
+        return cleaned || t('fill_deposit');
     }
 
     function getFillDepositLocalizedName(resKey) {
         var resLoc = getItemLocalizedName(resKey, 'resource') || resKey;
-        var base = safeLoca("RES", "FillDeposit", "Добавить к залежи");
-        base = base.replace(/\{\d+,?[A-Z]*\}/g, '')
-                   .replace(/ед\.\s*ресурса/gi, '')
-                   .replace(/[:\s]+$/, '')
-                   .trim();
-        if (!base) base = "Добавить к залежи";
+        var base = cleanFillDepositLabel(safeLoca("RES", "FillDeposit", t('fill_deposit')));
         return base + ': ' + resLoc;
     }
 
     function getItemLocalizedName(name, type) {
         if (!name) return '';
         try {
+            if (name === 'Adventure_Gunpowder') { name = 'Gunpowder'; type = 'adventure'; }
             if (name.indexOf("FillDeposit_") === 0) {
                 var resKey1 = name.replace("FillDeposit_", "");
                 return getFillDepositLocalizedName(resKey1);
@@ -199,13 +574,12 @@ var ShortcutTrader = (function () {
                 return getFillDepositLocalizedName(resKey2);
             }
             if (name === "FillDeposit") {
-                var baseFill = safeLoca("RES", "FillDeposit", "Добавить к залежи");
-                return baseFill.replace(/\{\d+,?[A-Z]*\}/g, '').replace(/ед\.\s*ресурса/gi, '').replace(/[:\s]+$/, '').trim();
+                return cleanFillDepositLabel(safeLoca("RES", "FillDeposit", t('fill_deposit')));
             }
             var groups = type === 'adventure' ? ['ADN', 'RES', 'SHI', 'LAB']
-                       : type === 'building'  ? ['BUI', 'RES', 'SHI', 'LAB']
-                       : type === 'buff'      ? ['SHI', 'RES', 'BUI', 'ADN', 'LAB']
-                       : ['RES', 'SHI', 'BUI', 'ADN', 'LAB'];
+                : type === 'building'  ? ['BUI', 'RES', 'SHI', 'LAB']
+                    : type === 'buff'      ? ['SHI', 'RES', 'BUI', 'ADN', 'LAB']
+                        : ['RES', 'SHI', 'BUI', 'ADN', 'LAB'];
             for (var i = 0; i < groups.length; i++) {
                 var val = safeLoca(groups[i], name, null);
                 if (val) return val;
@@ -262,7 +636,10 @@ var ShortcutTrader = (function () {
                             var sData = sItem.GetBuffIconData();
                             if (sData) {
                                 if (sbName && !_starBuffIconMap[sbName]) _starBuffIconMap[sbName] = sData;
-                                if (srName && !_starBuffIconMap[srName]) _starBuffIconMap[srName] = sData;
+                                if (srName && srName !== 'Gunpowder' && !_starBuffIconMap[srName]) _starBuffIconMap[srName] = sData;
+                                if (srName === 'Gunpowder' && (sType === 'Adventure' || sbName === 'Adventure')) {
+                                    _starBuffIconMap['Adventure|Gunpowder'] = sData;
+                                }
                                 if (sType === 'FillDeposit' && srName) _starBuffIconMap['FillDeposit_' + srName] = sData;
                             }
                         }
@@ -276,25 +653,25 @@ var ShortcutTrader = (function () {
     function getDepositFallbackSvg(size) {
         size = size || '32px';
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 32 32" style="display:block;margin:auto;">' +
-               '<defs>' +
-               '  <radialGradient id="ft_dep_bg" cx="50%" cy="40%" r="55%">' +
-               '    <stop offset="0%" stop-color="#8a6435"/>' +
-               '    <stop offset="100%" stop-color="#3b2512"/>' +
-               '  </radialGradient>' +
-               '  <linearGradient id="ft_dep_gold" x1="0%" y1="0%" x2="100%" y2="100%">' +
-               '    <stop offset="0%" stop-color="#ffe8a1"/>' +
-               '    <stop offset="50%" stop-color="#d4a34b"/>' +
-               '    <stop offset="100%" stop-color="#8c5e21"/>' +
-               '  </linearGradient>' +
-               '</defs>' +
-               '<rect x="2" y="2" width="28" height="28" rx="4" fill="url(#ft_dep_bg)" stroke="url(#ft_dep_gold)" stroke-width="1.5"/>' +
-               '<path d="M4 25 L10 13 L15 18 L21 11 L28 25 Z" fill="#6d502f" stroke="#967142" stroke-width="0.8"/>' +
-               '<path d="M9 25 L12 18 L19 18 L22 25 Z" fill="#42301c" stroke="#d4a34b" stroke-width="0.8"/>' +
-               '<circle cx="13" cy="21" r="1.5" fill="#ffe8a1"/>' +
-               '<circle cx="18" cy="21" r="1.5" fill="#ffe8a1"/>' +
-               '<circle cx="23" cy="9" r="6" fill="#1e4620" stroke="#ffd88a" stroke-width="1"/>' +
-               '<path d="M23 5.5 L23 12.5 M19.5 9 L26.5 9" stroke="#75e075" stroke-width="1.8" stroke-linecap="round"/>' +
-               '</svg>';
+            '<defs>' +
+            '  <radialGradient id="ft_dep_bg" cx="50%" cy="40%" r="55%">' +
+            '    <stop offset="0%" stop-color="#8a6435"/>' +
+            '    <stop offset="100%" stop-color="#3b2512"/>' +
+            '  </radialGradient>' +
+            '  <linearGradient id="ft_dep_gold" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '    <stop offset="0%" stop-color="#ffe8a1"/>' +
+            '    <stop offset="50%" stop-color="#d4a34b"/>' +
+            '    <stop offset="100%" stop-color="#8c5e21"/>' +
+            '  </linearGradient>' +
+            '</defs>' +
+            '<rect x="2" y="2" width="28" height="28" rx="4" fill="url(#ft_dep_bg)" stroke="url(#ft_dep_gold)" stroke-width="1.5"/>' +
+            '<path d="M4 25 L10 13 L15 18 L21 11 L28 25 Z" fill="#6d502f" stroke="#967142" stroke-width="0.8"/>' +
+            '<path d="M9 25 L12 18 L19 18 L22 25 Z" fill="#42301c" stroke="#d4a34b" stroke-width="0.8"/>' +
+            '<circle cx="13" cy="21" r="1.5" fill="#ffe8a1"/>' +
+            '<circle cx="18" cy="21" r="1.5" fill="#ffe8a1"/>' +
+            '<circle cx="23" cy="9" r="6" fill="#1e4620" stroke="#ffd88a" stroke-width="1"/>' +
+            '<path d="M23 5.5 L23 12.5 M19.5 9 L26.5 9" stroke="#75e075" stroke-width="1.8" stroke-linecap="round"/>' +
+            '</svg>';
     }
 
     // Same as the original client (Frame.DisplayContent, CONTENT_TYPE_DEPOSIT_BUFF):
@@ -317,30 +694,51 @@ var ShortcutTrader = (function () {
         }
         if (!fg) return '';
         return '<div class="ft-dep-icon" style="width:' + px + 'px;height:' + px + 'px;">' +
-                 (bg ? '<div class="ft-dep-layer ft-dep-bg">' + bg + '</div>' : '') +
-                 '<div class="ft-dep-layer ft-dep-fg">' + fg + '</div>' +
-               '</div>';
+            (bg ? '<div class="ft-dep-layer ft-dep-bg">' + bg + '</div>' : '') +
+            '<div class="ft-dep-layer ft-dep-fg">' + fg + '</div>' +
+            '</div>';
     }
 
     // Cache of single-key lookups: hits forever, misses for 60s (each miss in
     // gAssetManager.GetGfx logs a warning and scans loadedGfxVector - expensive).
     var _singleIconCache = {};
-    function tryLoadSingleIcon(key, size) {
+    function tryLoadSingleIcon(key, size, type) {
         if (!key || typeof key !== 'string') return '';
-        var ck = key + '|' + size;
+        var ck = key + '|' + (type || '') + '|' + size;
         var hit = _singleIconCache[ck];
         var now = Date.now();
         if (hit && (hit.v || (now - hit.t) < 60000)) return hit.v;
-        var v = tryLoadSingleIconRaw(key, size);
+        var v = tryLoadSingleIconRaw(key, size, type);
         _singleIconCache[ck] = { v: v, t: now };
         return v;
     }
 
-    function tryLoadSingleIconRaw(key, size) {
+    function tryLoadSingleIconRaw(key, size, type) {
         if (!key || typeof key !== 'string') return '';
         var k = key.trim();
         if (!k) return '';
         var tag = '';
+
+        // These names collide in assets: never try the other item's namespace.
+        if (k === 'Gunpowder' && (type === 'resource' || type === 'adventure')) {
+            var moduleName = type === 'resource' ? 'resources' : 'buffs';
+            if (typeof assets !== 'undefined' && assets) {
+                try {
+                    if (type === 'resource' && assets.GetResourceIcon) tag = safeGetImage(assets.GetResourceIcon(k, true), size);
+                    else if (type === 'adventure' && assets.GetBuffIcon) tag = safeGetImage(assets.GetBuffIcon(k, true), size);
+                } catch (eGp) {}
+                if (!tag && assets.GetDummyIcon) {
+                    try { tag = safeGetImage(assets.GetDummyIcon(moduleName + ':' + k), size); } catch (eGd) {}
+                }
+            }
+            if (!tag && typeof getImageByModule === 'function') {
+                try {
+                    tag = getImageByModule(moduleName, k, size, size) || '';
+                    if (tag.indexOf('<img') === -1) tag = ''; // ignore helper's neutral span
+                } catch (eGm) { tag = ''; }
+            }
+            return tag;
+        }
 
         if (typeof assets !== 'undefined' && assets) {
             // 1. Buff icon
@@ -355,16 +753,16 @@ var ShortcutTrader = (function () {
             if (!tag && assets.GetBitmapData) {
                 try {
                     tag = safeGetImage(assets.GetBitmapData(k), size) ||
-                          safeGetImage(assets.GetBitmapData(k + '.png'), size);
+                        safeGetImage(assets.GetBitmapData(k + '.png'), size);
                 } catch (e3) {}
             }
             // 4. Dummy Icon with lowercase module prefixes (matching AS3 getIconFromLookupName)
             if (!tag && assets.GetDummyIcon) {
                 try {
                     tag = safeGetImage(assets.GetDummyIcon("buffs:" + k), size) ||
-                          safeGetImage(assets.GetDummyIcon("resources:" + k), size) ||
-                          safeGetImage(assets.GetDummyIcon("shopitems:" + k), size) ||
-                          safeGetImage(assets.GetDummyIcon("buildings:" + k), size);
+                        safeGetImage(assets.GetDummyIcon("resources:" + k), size) ||
+                        safeGetImage(assets.GetDummyIcon("shopitems:" + k), size) ||
+                        safeGetImage(assets.GetDummyIcon("buildings:" + k), size);
                 } catch (e4) {}
             }
             // 5. Building icon
@@ -377,10 +775,29 @@ var ShortcutTrader = (function () {
         if (!tag && typeof getImageByModule === 'function') {
             try {
                 tag = getImageByModule('buffs', k, size, size) ||
-                      getImageByModule('resources', k, size, size);
+                    getImageByModule('resources', k, size, size);
             } catch (e6) {}
         }
 
+        return tag;
+    }
+
+    // Constant-time, typed path: no catalog construction or resource classification.
+    function getGunpowderIconTag(name, type, size) {
+        var kind = (name === 'Adventure_Gunpowder' || type === 'adventure') ? 'adventure' : 'resource';
+        var cacheKey = name + '_' + kind + '_' + size;
+        if (_iconCache[cacheKey]) return _iconCache[cacheKey];
+        var tag = tryLoadSingleIcon('Gunpowder', size, kind);
+        if (!tag && kind === 'adventure') {
+            var data = getStarBuffIconMap()['Adventure|Gunpowder'];
+            if (data) {
+                if ($.isArray(data) && data.length >= 2 && typeof getImageByModule === 'function') {
+                    try { tag = getImageByModule(data[0], data[1], size, size); } catch (eGi) {}
+                } else tag = safeGetImage(data, size);
+            }
+        }
+        if (!tag) tag = '<span style="display:inline-block;width:' + size + ';height:' + size + ';background:rgba(212,163,75,0.15);border:1px dashed #7c5828;border-radius:4px;line-height:' + size + ';text-align:center;font-size:10px;color:#d4a34b;">?</span>';
+        _iconCache[cacheKey] = tag;
         return tag;
     }
 
@@ -389,6 +806,7 @@ var ShortcutTrader = (function () {
         if (!name || typeof name !== 'string') {
             return '<span style="display:inline-block;width:' + size + ';height:' + size + ';background:rgba(0,0,0,0.3);border-radius:3px;"></span>';
         }
+        if (name === 'Gunpowder' || name === 'Adventure_Gunpowder') return getGunpowderIconTag(name, type, size);
         var cacheKey = name + '_' + (type || '') + '_' + size;
         if (_iconCache[cacheKey]) {
             return _iconCache[cacheKey];
@@ -418,11 +836,11 @@ var ShortcutTrader = (function () {
 
         var candidates = [];
         if (isDepositRefill) {            if (rawRes && DEPOSIT_ICON_MAP[rawRes]) {
-                var depCandidates = DEPOSIT_ICON_MAP[rawRes];
-                for (var dc = 0; dc < depCandidates.length; dc++) {
-                    if (candidates.indexOf(depCandidates[dc]) === -1) candidates.push(depCandidates[dc]);
-                }
+            var depCandidates = DEPOSIT_ICON_MAP[rawRes];
+            for (var dc = 0; dc < depCandidates.length; dc++) {
+                if (candidates.indexOf(depCandidates[dc]) === -1) candidates.push(depCandidates[dc]);
             }
+        }
             if (rawRes) {
                 if (candidates.indexOf('FillDeposit_' + rawRes) === -1) candidates.push('FillDeposit_' + rawRes);
                 if (candidates.indexOf(rawRes) === -1) candidates.push(rawRes);
@@ -511,6 +929,8 @@ var ShortcutTrader = (function () {
 
     function getCachedIconTag(name, type, size) {
         if (!name || typeof name !== 'string') return '';
+        if (name === 'Adventure_Gunpowder') type = 'adventure';
+        else if (name === 'Gunpowder') type = type === 'adventure' ? 'adventure' : 'resource';
         return _iconCache[name + '_' + (type || '') + '_' + size] || '';
     }
 
@@ -532,7 +952,7 @@ var ShortcutTrader = (function () {
     // scoped to the trader windows, which carry the .st-ui class.
 
     var Design = (function () {
-        var STYLE_ID = 'FT_TraderSettlersStyle2';
+        var STYLE_ID = 'FT_TraderSettlersStyle';
         var ICONS_ID = 'FT_TraderSettlersIcons';
         var P = '.st-ui ';
         var M = '#FT_FriendTraderModal ';
@@ -830,7 +1250,66 @@ var ShortcutTrader = (function () {
                 P + '.st-check-pill{height:26px;line-height:26px;margin-left:14px}',
                 P + '.st-check-pill .st-check-box{margin-top:-2px}',
 
-                /* item picker: search pill, chips, footer */
+                /* inputs */
+                M + 'input[type="number"],' + M + 'input[type="text"]:not(.st-select-search),' + M + '.form-control{' +
+                    'color-scheme:dark!important;background-color:#1a1209!important;' +
+                    'background-image:-webkit-linear-gradient(top,#22160c 0%,#150d06 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#22160c 0%,#150d06 100%)!important;' +
+                    'color:#f7e2be!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('inset 0 1px 3px rgba(0,0,0,0.8)') + 'padding:2px 6px!important;height:26px!important;' +
+                    'font-size:12px!important;font-weight:600!important;display:inline-block!important;vertical-align:middle!important}',
+                M + 'input:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 6px rgba(212,163,75,0.7),inset 0 1px 3px rgba(0,0,0,0.8)') + 'outline:none!important}',
+
+                /* custom settlers dropdown */
+                P + '.st-select-wrapper{position:relative!important;display:inline-block!important;vertical-align:middle!important;box-sizing:border-box!important}',
+                P + '.st-select-trigger{display:block!important;width:100%!important;height:26px!important;line-height:20px!important;' +
+                    'padding:2px 20px 2px 7px!important;background-color:#1a1209!important;' +
+                    'background-image:-webkit-linear-gradient(top,#22160c 0%,#150d06 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#22160c 0%,#150d06 100%)!important;' +
+                    'color:#f7e2be!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('inset 0 1px 3px rgba(0,0,0,0.8)') + 'cursor:pointer!important;-webkit-user-select:none!important;user-select:none!important;' +
+                    'font-size:12px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;' +
+                    'position:relative!important;box-sizing:border-box!important}',
+                P + '.st-select-trigger:hover,' + P + '.st-select-trigger:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 6px rgba(212,163,75,0.7),inset 0 1px 3px rgba(0,0,0,0.8)') + '}',
+                P + '.st-select-label{display:inline-block!important;vertical-align:middle!important;overflow:hidden!important;' +
+                    'text-overflow:ellipsis!important;white-space:nowrap!important;max-width:85%!important;color:#f7e2be!important}',
+                P + '.st-select-arrow{position:absolute!important;right:6px!important;top:50%!important;margin-top:-6px!important;font-size:8px!important;' +
+                    'color:#d4a34b!important;pointer-events:none!important;line-height:12px!important;-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-select-menu{display:none;position:absolute!important;top:100%!important;left:0!important;right:0!important;z-index:1070!important;' +
+                    'margin-top:2px!important;overflow-y:auto!important;overflow-x:hidden!important;background-color:#1a1209!important;' +
+                    'background-image:none!important;border:1px solid #7c5828!important;' + radius('4px') +
+                    shadow('0 3px 6px rgba(0,0,0,0.8)') + 'padding:2px 0!important;box-sizing:border-box!important}',
+                P + '.st-res-menu{right:auto!important;width:270px!important}',
+                P + '.st-select-search-wrap{position:-webkit-sticky;position:sticky;top:0;z-index:2;padding:4px 6px!important;' +
+                    'background:#1a1209!important;border-bottom:1px solid #5a3d1c!important}',
+                M + 'input.st-select-search{display:block!important;width:100%!important;height:24px!important;box-sizing:border-box!important;' +
+                    'padding:2px 7px!important;background:#0e0904!important;color:#f7e2be!important;border:1px solid #7c5828!important;' +
+                    radius('3px') + 'font-size:12px!important;outline:none!important;' + shadow('inset 0 1px 2px rgba(0,0,0,0.9)') + '}',
+                M + 'input.st-select-search:focus{border-color:#d4a34b!important;' +
+                    shadow('0 0 5px rgba(212,163,75,0.6),inset 0 1px 2px rgba(0,0,0,0.9)') + '}',
+                P + '.st-select-group{padding:6px 8px 3px 8px!important;font-size:11px!important;font-weight:bold!important;color:#d4a34b!important;' +
+                    'text-transform:uppercase;letter-spacing:.5px;border-top:1px solid rgba(124,88,40,0.5)!important;cursor:default!important;' +
+                    '-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-select-option{padding:4px 8px!important;font-size:12px!important;font-weight:600!important;color:#f7e2be!important;' +
+                    'cursor:pointer!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;' +
+                    '-webkit-user-select:none!important;user-select:none!important;-webkit-transition:background .12s,color .12s;transition:background .12s,color .12s}',
+                P + '.st-select-option:hover{background-color:rgba(212,163,75,0.35)!important;color:#fff!important}',
+                P + '.st-select-option.selected{background-color:#5a3d1c!important;color:#ffd88a!important;font-weight:bold!important}',
+
+                /* item picker modal, search pill, chips, tile matrix, footer */
+                '#FT_ItemPickerModal{z-index:1060!important}',
+                K + '.modal-dialog{width:630px!important;max-width:95vw!important;margin:30px auto!important}',
+                K + '.modal-content{border:none!important;' + shadow('none') + 'background:transparent!important}',
+                K + '.modal-body{height:auto!important;max-height:80vh!important;overflow:visible!important;padding:6px 22px!important}',
+                K + '.modal-footer{padding:10px 22px 18px 22px!important;margin-top:0!important;border-top:0!important;text-align:right!important}',
+                K + '.modal-footer .st-btn{margin:0 0 0 6px}',
+                K + '#FT_ItemPickerModal_PreviewBar{max-width:300px!important}',
+                K + '#FT_ItemPickerModal_PreviewName{max-width:250px!important}',
+                P + '.st-picker-search-bar{display:table!important;width:100%!important;table-layout:auto!important;margin-bottom:8px!important}',
+                P + '.st-psb-search{display:table-cell!important;width:100%!important;vertical-align:middle!important;padding-right:10px!important}',
+                P + '.st-psb-toggles{display:table-cell!important;vertical-align:middle!important;white-space:nowrap!important}',
                 P + '.st-search{position:relative;display:block}',
                 P + '.st-search .st-i{position:absolute;z-index:1;left:7px;top:4px}',
                 P + '.st-search input{display:block;width:100%;height:26px;margin:0;padding:0 10px 0 29px;-webkit-box-sizing:border-box;box-sizing:border-box;' +
@@ -844,9 +1323,43 @@ var ShortcutTrader = (function () {
                     'border:1px solid #6B5634;' + radius('13px') + '-webkit-user-select:none;user-select:none}',
                 P + '.st-picker-tab:hover{color:#FFF1CF;border-color:#D9A441}',
                 P + '.st-picker-tab.active,' + P + '.st-picker-tab.active:hover{color:#2B1D0E;background-color:#E2C27A;border-color:#F3DDA0;cursor:default}',
-                K + '.modal-footer .st-btn{margin:0 0 0 6px}',
-                K + '#FT_ItemPickerModal_PreviewBar{max-width:300px!important}',
-                K + '#FT_ItemPickerModal_PreviewName{max-width:250px!important}',
+                P + '.st-picker-grid{display:block!important;text-align:left!important;height:360px!important;max-height:360px!important;' +
+                    'overflow-y:auto!important;overflow-x:hidden!important;padding:6px!important;margin:0!important;' +
+                    'background:rgba(0,0,0,0.3)!important;border:1px solid #7c5828!important;' + radius('4px') + 'box-sizing:border-box!important}',
+                P + '.st-item-tile{display:inline-block!important;vertical-align:top!important;width:86px!important;height:42px!important;' +
+                    'margin:2px!important;background-color:#836641!important;' +
+                    'background-image:-webkit-linear-gradient(top,#91754f 0%,#755734 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#91754f 0%,#755734 100%)!important;' +
+                    'border-top:1px solid #a88d66!important;border-left:1px solid #a88d66!important;' +
+                    'border-right:1px solid #48341e!important;border-bottom:1px solid #48341e!important;' + radius('2px') +
+                    'position:relative!important;cursor:pointer!important;text-align:left!important;' +
+                    shadow('0 1px 2px rgba(0,0,0,0.5),inset 1px 1px 0 rgba(255,255,255,0.18),inset -1px -1px 0 rgba(0,0,0,0.3)') +
+                    'box-sizing:border-box!important;padding:0!important;overflow:hidden!important;-webkit-user-select:none!important;user-select:none!important}',
+                P + '.st-item-tile.st-hidden{display:none!important}',
+                P + '.st-item-tile:hover{border:1px solid #ffd88a!important;' +
+                    shadow('0 0 6px rgba(255,216,138,0.85),inset 1px 1px 0 rgba(255,255,255,0.25)') + 'z-index:5!important}',
+                P + '.st-item-tile.selected{border:2px solid #ffd88a!important;' +
+                    shadow('0 0 8px rgba(255,216,138,0.95),inset 0 0 4px rgba(255,216,138,0.4)') +
+                    'background-image:-webkit-linear-gradient(top,#9f835b 0%,#856642 100%)!important;' +
+                    'background-image:linear-gradient(180deg,#9f835b 0%,#856642 100%)!important;z-index:6!important}',
+                P + '.st-tile-icon-box{position:absolute!important;left:3px!important;top:0!important;bottom:0!important;width:38px!important;height:42px!important;' +
+                    'margin:0!important;padding:0!important;overflow:visible!important;pointer-events:none!important;text-align:center!important}',
+                P + '.st-tile-icon-box img,' + P + '.st-tile-icon-box svg,' + P + '.st-tile-icon-box span{' +
+                    'position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;' +
+                    'max-width:32px!important;max-height:32px!important;width:auto!important;height:auto!important;display:block!important;' +
+                    'object-fit:contain!important;image-rendering:-webkit-optimize-contrast!important;image-rendering:crisp-edges!important;pointer-events:none!important}',
+                P + '.ft-dep-icon{position:relative!important;display:inline-block!important;vertical-align:middle;overflow:visible!important}',
+                P + '.st-tile-icon-box > .ft-dep-icon{position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important}',
+                P + '.ft-dep-icon > .ft-dep-layer{position:absolute!important;top:0!important;left:0!important;right:0!important;bottom:0!important}',
+                P + '.ft-dep-icon > .ft-dep-layer > img{position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;width:auto!important;height:auto!important}',
+                P + '.ft-dep-icon > .ft-dep-bg > img{max-width:100%!important;max-height:100%!important}',
+                P + '.ft-dep-icon > .ft-dep-fg > img{max-width:68%!important;max-height:68%!important}',
+                K + '#FT_ItemPickerModal_PreviewIcon{position:relative!important}',
+                K + '#FT_ItemPickerModal_PreviewIcon img,' + K + '#FT_ItemPickerModal_PreviewIcon svg{' +
+                    'position:absolute!important;top:0!important;bottom:0!important;left:0!important;right:0!important;margin:auto!important;max-width:32px!important;max-height:32px!important}',
+                P + '.st-tile-stock{position:absolute!important;right:5px!important;top:0!important;bottom:0!important;left:45px!important;' +
+                    'line-height:42px!important;text-align:right!important;color:#1a140d!important;font-size:11px!important;font-weight:bold!important;' +
+                    'text-shadow:0 1px 0 rgba(255,255,255,0.3)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;pointer-events:none!important}',
 
                 /* tooltip */
                 P + '.st-tip{position:absolute;z-index:3000;display:none;max-width:320px;padding:5px 8px;white-space:pre-line;text-align:left;' +
@@ -1024,312 +1537,13 @@ var ShortcutTrader = (function () {
         };
     })();
 
-    // ─── Style Manager ────────────────────────────────────────────────────────
-
-    var StyleManager = (function () {
-        var STYLE_ID = 'FT_TraderSettlersStyle';
-
-        function inject() {
-            try { $('#' + STYLE_ID).remove(); } catch (e) {}
-
-            var css =
-                '/* Settlers-styled Inputs & Selects */' +
-                '#FT_FriendTraderModal input[type="number"], ' +
-                '#FT_FriendTraderModal input[type="text"], ' +
-                '#FT_FriendTraderModal select, ' +
-                '#FT_FriendTraderModal .form-control {' +
-                '  color-scheme: dark !important;' +
-                '  background-color: #1a1209 !important;' +
-                '  background-image: linear-gradient(180deg, #22160c 0%, #150d06 100%) !important;' +
-                '  color: #f7e2be !important;' +
-                '  border: 1px solid #7c5828 !important;' +
-                '  border-radius: 4px !important;' +
-                '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                '  padding: 2px 6px !important;' +
-                '  height: 26px !important;' +
-                '  font-size: 12px !important;' +
-                '  font-weight: 600 !important;' +
-                '  display: inline-block !important;' +
-                '  vertical-align: middle !important;' +
-                '}' +
-                '#FT_FriendTraderModal select option, ' +
-                '#FT_FriendTraderModal select optgroup {' +
-                '  background-color: #1a1209 !important;' +
-                '  color: #f7e2be !important;' +
-                '}' +
-                '#FT_FriendTraderModal input:focus, ' +
-                '#FT_FriendTraderModal select:focus {' +
-                '  border-color: #d4a34b !important;' +
-                '  box-shadow: 0 0 6px rgba(212,163,75,0.7), inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                '  outline: none !important;' +
-                '}' +
-                '/* Custom Settlers Dropdown */' +
-                '.st-select-wrapper {' +
-                '  position: relative !important;' +
-                '  display: inline-block !important;' +
-                '  vertical-align: middle !important;' +
-                '  box-sizing: border-box !important;' +
-                '}' +
-                '.st-select-trigger {' +
-                '  display: block !important;' +
-                '  width: 100% !important;' +
-                '  height: 26px !important;' +
-                '  line-height: 20px !important;' +
-                '  padding: 2px 20px 2px 7px !important;' +
-                '  background-color: #1a1209 !important;' +
-                '  background-image: linear-gradient(180deg, #22160c 0%, #150d06 100%) !important;' +
-                '  color: #f7e2be !important;' +
-                '  border: 1px solid #7c5828 !important;' +
-                '  border-radius: 4px !important;' +
-                '  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                '  cursor: pointer !important;' +
-                '  user-select: none !important;' +
-                '  font-size: 12px !important;' +
-                '  font-weight: 600 !important;' +
-                '  white-space: nowrap !important;' +
-                '  overflow: hidden !important;' +
-                '  text-overflow: ellipsis !important;' +
-                '  position: relative !important;' +
-                '  box-sizing: border-box !important;' +
-                '}' +
-                '.st-select-trigger:hover, ' +
-                '.st-select-trigger:focus {' +
-                '  border-color: #d4a34b !important;' +
-                '  box-shadow: 0 0 6px rgba(212,163,75,0.7), inset 0 1px 3px rgba(0,0,0,0.8) !important;' +
-                '}' +
-                '.st-select-label {' +
-                '  display: inline-block !important;' +
-                '  vertical-align: middle !important;' +
-                '  overflow: hidden !important;' +
-                '  text-overflow: ellipsis !important;' +
-                '  white-space: nowrap !important;' +
-                '  max-width: 85% !important;' +
-                '  color: #f7e2be !important;' +
-                '}' +
-                '.st-select-arrow {' +
-                '  position: absolute !important;' +
-                '  right: 6px !important;' +
-                '  top: 50% !important;' +
-                '  margin-top: -6px !important;' +
-                '  font-size: 8px !important;' +
-                '  color: #d4a34b !important;' +
-                '  pointer-events: none !important;' +
-                '  line-height: 12px !important;' +
-                '  user-select: none !important;' +
-                '}' +
-                '.st-select-menu {' +
-                '  display: none;' +
-                '  position: absolute !important;' +
-                '  top: 100% !important;' +
-                '  left: 0 !important;' +
-                '  right: 0 !important;' +
-                '  z-index: 1070 !important;' +
-                '  margin-top: 2px !important;' +
-                '  max-height: 180px !important;' +
-                '  overflow-y: auto !important;' +
-                '  overflow-x: hidden !important;' +
-                '  background-color: #1a1209 !important;' +
-                '  background-image: none !important;' +
-                '  border: 1px solid #7c5828 !important;' +
-                '  border-radius: 4px !important;' +
-                '  box-shadow: 0 3px 6px rgba(0,0,0,0.8) !important;' +
-                '  padding: 2px 0 !important;' +
-                '  box-sizing: border-box !important;' +
-                '}' +
-                '.st-select-option {' +
-                '  padding: 4px 8px !important;' +
-                '  font-size: 12px !important;' +
-                '  font-weight: 600 !important;' +
-                '  color: #f7e2be !important;' +
-                '  cursor: pointer !important;' +
-                '  white-space: nowrap !important;' +
-                '  overflow: hidden !important;' +
-                '  text-overflow: ellipsis !important;' +
-                '  user-select: none !important;' +
-                '  transition: background 0.12s, color 0.12s !important;' +
-                '}' +
-                '.st-select-option:hover {' +
-                '  background-color: rgba(212, 163, 75, 0.35) !important;' +
-                '  color: #ffffff !important;' +
-                '}' +
-                '.st-select-option.selected {' +
-                '  background-color: #5a3d1c !important;' +
-                '  color: #ffd88a !important;' +
-                '  font-weight: bold !important;' +
-                '}' +
-                '.st-slot-box {' +
-                '  display: inline-block !important;' +
-                '  white-space: nowrap !important;' +
-                '  vertical-align: middle !important;' +
-                '  background: rgba(0,0,0,0.08) !important;' +
-                '  border-radius: 4px !important;' +
-                '  padding: 2px 4px !important;' +
-                '}' +
-                '.st-res-menu { right: auto !important; width: 270px !important; max-height: 320px !important; }' +
-                '.st-select-search-wrap { position: -webkit-sticky; position: sticky; top: 0; z-index: 2; padding: 4px 6px !important; background: #1a1209 !important; border-bottom: 1px solid #5a3d1c !important; }' +
-                '#FT_FriendTraderModal input.st-select-search { display: block !important; width: 100% !important; height: 24px !important; box-sizing: border-box !important; padding: 2px 7px !important; background: #0e0904 !important; color: #f7e2be !important; border: 1px solid #7c5828 !important; border-radius: 3px !important; font-size: 12px !important; outline: none !important; box-shadow: inset 0 1px 2px rgba(0,0,0,0.9) !important; }' +
-                '#FT_FriendTraderModal input.st-select-search:focus { border-color: #d4a34b !important; box-shadow: 0 0 5px rgba(212,163,75,0.6), inset 0 1px 2px rgba(0,0,0,0.9) !important; }' +
-                '.st-select-group { padding: 6px 8px 3px 8px !important; font-size: 11px !important; font-weight: bold !important; color: #d4a34b !important; text-transform: uppercase; letter-spacing: 0.5px; border-top: 1px solid rgba(124,88,40,0.5) !important; cursor: default !important; -webkit-user-select: none !important; user-select: none !important; }' +
-                '/* Item Picker Modal Styling */' +
-                '#FT_ItemPickerModal { z-index: 1060 !important; }' +
-                '#FT_ItemPickerModal .modal-dialog { width: 630px !important; max-width: 95vw !important; margin: 30px auto !important; }' +
-                '#FT_ItemPickerModal .modal-content {' +
-                '  border: none !important;' +
-                '  box-shadow: none !important;' +
-                '  background: transparent !important;' +
-                '}' +
-                '#FT_ItemPickerModal .modal-body {' +
-                '  height: auto !important;' +
-                '  max-height: 80vh !important;' +
-                '  overflow: visible !important;' +
-                '  padding: 6px 22px !important;' +
-                '}' +
-                '.st-picker-search-bar { display: table !important; width: 100% !important; table-layout: auto !important; margin-bottom: 8px !important; }' +
-                '.st-psb-search { display: table-cell !important; width: 100% !important; vertical-align: middle !important; padding-right: 10px !important; }' +
-                '.st-psb-toggles { display: table-cell !important; vertical-align: middle !important; white-space: nowrap !important; }' +
-                '/* Items Matrix - TSO Trade Style */' +
-                '.st-picker-grid {' +
-                '  display: block !important;' +
-                '  text-align: left !important;' +
-                '  height: 360px !important;' +
-                '  max-height: 360px !important;' +
-                '  overflow-y: auto !important;' +
-                '  overflow-x: hidden !important;' +
-                '  padding: 6px !important;' +
-                '  margin: 0 !important;' +
-                '  background: rgba(0,0,0,0.3) !important;' +
-                '  border: 1px solid #7c5828 !important;' +
-                '  border-radius: 4px !important;' +
-                '  box-sizing: border-box !important;' +
-                '}' +
-                '#FT_ItemPickerModal .modal-footer {' +
-                '  padding: 8px 22px 18px 22px !important;' +
-                '  margin-top: 0px !important;' +
-                '  border-top: 0px !important;' +
-                '  text-align: right !important;' +
-                '}' +
-                '/* Authentic TSO Trade Cards (86px x 42px) */' +
-                '.st-item-tile {' +
-                '  display: inline-block !important;' +
-                '  vertical-align: top !important;' +
-                '  width: 86px !important;' +
-                '  height: 42px !important;' +
-                '  margin: 2px !important;' +
-                '  background-color: #836641 !important;' +
-                '  background-image: linear-gradient(180deg, #91754f 0%, #755734 100%) !important;' +
-                '  border-top: 1px solid #a88d66 !important;' +
-                '  border-left: 1px solid #a88d66 !important;' +
-                '  border-right: 1px solid #48341e !important;' +
-                '  border-bottom: 1px solid #48341e !important;' +
-                '  border-radius: 2px !important;' +
-                '  position: relative !important;' +
-                '  cursor: pointer !important;' +
-                '  text-align: left !important;' +
-                '  box-shadow: 0 1px 2px rgba(0,0,0,0.5), inset 1px 1px 0 rgba(255,255,255,0.18), inset -1px -1px 0 rgba(0,0,0,0.3) !important;' +
-                '  box-sizing: border-box !important;' +
-                '  padding: 0 !important;' +
-                '  overflow: hidden !important;' +
-                '  user-select: none !important;' +
-                '}' +
-                '.st-item-tile.st-hidden { display: none !important; }' +
-                '.st-item-tile:hover {' +
-                '  border: 1px solid #ffd88a !important;' +
-                '  box-shadow: 0 0 6px rgba(255,216,138,0.85), inset 1px 1px 0 rgba(255,255,255,0.25) !important;' +
-                '  z-index: 5 !important;' +
-                '}' +
-                '.st-item-tile.selected {' +
-                '  border: 2px solid #ffd88a !important;' +
-                '  box-shadow: 0 0 8px rgba(255, 216, 138, 0.95), inset 0 0 4px rgba(255, 216, 138, 0.4) !important;' +
-                '  background-image: linear-gradient(180deg, #9f835b 0%, #856642 100%) !important;' +
-                '  z-index: 6 !important;' +
-                '}' +
-                '.st-tile-icon-box {' +
-                '  position: absolute !important;' +
-                '  left: 3px !important;' +
-                '  top: 0 !important;' +
-                '  bottom: 0 !important;' +
-                '  width: 38px !important;' +
-                '  height: 42px !important;' +
-                '  margin: 0 !important;' +
-                '  padding: 0 !important;' +
-                '  overflow: visible !important;' +
-                '  pointer-events: none !important;' +
-                '  text-align: center !important;' +
-                '}' +
-                '.st-tile-icon-box img, ' +
-                '.st-item-tile img, ' +
-                '.st-tile-icon-box svg, ' +
-                '.st-tile-icon-box span {' +
-                '  position: absolute !important;' +
-                '  top: 0 !important;' +
-                '  bottom: 0 !important;' +
-                '  left: 0 !important;' +
-                '  right: 0 !important;' +
-                '  margin: auto !important;' +
-                '  max-width: 32px !important;' +
-                '  max-height: 32px !important;' +
-                '  width: auto !important;' +
-                '  height: auto !important;' +
-                '  display: block !important;' +
-                '  object-fit: contain !important;' +
-                '  image-rendering: -webkit-optimize-contrast !important;' +
-                '  image-rendering: crisp-edges !important;' +
-                '  pointer-events: none !important;' +
-                '}' +
-                '.ft-dep-icon { position: relative !important; display: inline-block !important; vertical-align: middle; overflow: visible !important; }' +
-                '.st-tile-icon-box > .ft-dep-icon { position: absolute !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; margin: auto !important; }' +
-                '.ft-dep-icon > .ft-dep-layer { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; }' +
-                '.ft-dep-icon > .ft-dep-layer > img { position: absolute !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: 0 !important; margin: auto !important; width: auto !important; height: auto !important; }' +
-                '.ft-dep-icon > .ft-dep-bg > img, #FT_ItemPickerModal_PreviewIcon .ft-dep-icon > .ft-dep-bg > img { max-width: 100% !important; max-height: 100% !important; }' +
-                '.ft-dep-icon > .ft-dep-fg > img, #FT_ItemPickerModal_PreviewIcon .ft-dep-icon > .ft-dep-fg > img { max-width: 68% !important; max-height: 68% !important; }' +
-                '#FT_ItemPickerModal_PreviewIcon {' +                '  position: relative !important;' +
-                '}' +
-                '#FT_ItemPickerModal_PreviewIcon img, ' +
-                '#FT_ItemPickerModal_PreviewIcon svg {' +
-                '  position: absolute !important;' +
-                '  top: 0 !important;' +
-                '  bottom: 0 !important;' +
-                '  left: 0 !important;' +
-                '  right: 0 !important;' +
-                '  margin: auto !important;' +
-                '  max-width: 32px !important;' +
-                '  max-height: 32px !important;' +
-                '}' +
-                '.st-tile-stock {' +
-                '  position: absolute !important;' +
-                '  right: 5px !important;' +
-                '  top: 0 !important;' +
-                '  bottom: 0 !important;' +
-                '  left: 45px !important;' +
-                '  line-height: 42px !important;' +
-                '  text-align: right !important;' +
-                '  color: #1a140d !important;' +
-                '  font-size: 11px !important;' +
-                '  font-weight: bold !important;' +
-                '  text-shadow: 0 1px 0 rgba(255,255,255,0.3) !important;' +
-                '  white-space: nowrap !important;' +
-                '  overflow: hidden !important;' +
-                '  text-overflow: clip !important;' +
-                '  pointer-events: none !important;' +
-                '}' +
-                '.st-tile-badge {' +
-                '  display: none !important;' +
-                '}' +
-                '';
-
-            $('head').append('<style id="' + STYLE_ID + '">' + css + '</style>');
-            Design.inject();
-        }
-
-        return { inject: inject };
-    })();
-
     // ─── Game Data Source ─────────────────────────────────────────────────────
 
     var GameDataSource = (function () {
         var _friendsList  = null;
         var _resourceList = null;
         var _itemsMap     = {};
+        var _loading      = false;
 
         function getFriendsList() {
             if (!_friendsList) {
@@ -1353,6 +1567,8 @@ var ShortcutTrader = (function () {
 
         function getResourceList() {
             if (_resourceList) return _resourceList;
+            if (_loading) return []; // bridge callbacks may re-enter during construction
+            _loading = true;
 
             var byCategory = {};
             var catNames = [];
@@ -1531,9 +1747,9 @@ var ShortcutTrader = (function () {
                                     if (!cName || cName === 'AddResource' || cName === 'FillDeposit') continue;
                                     var bDef  = buffMap[cName];
                                     if (bDef && ((bDef.GetId && bDef.GetId() === defines.HIRED_MILITARY_BUFF_ID) ||
-                                                 (cName.indexOf(defines.CHANGE_COLOR_SCHEME_BUFF) === 0) ||
-                                                 (bDef.IsChangeSkinBuff && bDef.IsChangeSkinBuff()) ||
-                                                 (bDef.IsChangeDefaultSkinBuff && bDef.IsChangeDefaultSkinBuff()))) {
+                                        (cName.indexOf(defines.CHANGE_COLOR_SCHEME_BUFF) === 0) ||
+                                        (bDef.IsChangeSkinBuff && bDef.IsChangeSkinBuff()) ||
+                                        (bDef.IsChangeDefaultSkinBuff && bDef.IsChangeDefaultSkinBuff()))) {
                                         if (bDef.IsTradable(cRes)) {
                                             var kName = cRes || cName;
                                             if (!kName || kName === 'AddResource' || kName === 'FillDeposit') continue;
@@ -1567,10 +1783,13 @@ var ShortcutTrader = (function () {
                             var advName = adv.GetName ? adv.GetName() : adv.mName_string;
                             if (advName && typeof advName === 'string') advName = advName.trim();
                             if (!advName) continue;
+                            var isGunpowder = advName === 'Gunpowder';
                             addItem('Adventures', {
-                                name:          advName,
+                                name:          isGunpowder ? 'Adventure_Gunpowder' : advName,
                                 type:          'adventure',
-                                stockKeys:     ['Adventure|' + advName, String(adv.mName_string || '')],
+                                buffName:      isGunpowder ? 'Adventure' : '',
+                                resourceName:  isGunpowder ? advName : '',
+                                stockKeys:     isGunpowder ? ['Adventure|Gunpowder'] : ['Adventure|' + advName, String(adv.mName_string || '')],
                                 category:      'Adventures',
                                 localizedName: getItemLocalizedName(advName, 'adventure')
                             });
@@ -1636,6 +1855,8 @@ var ShortcutTrader = (function () {
             } catch (e) {
                 debug("getResourceList error: " + e);
                 _resourceList = [];
+            } finally {
+                _loading = false;
             }
             return _resourceList;
         }
@@ -1694,28 +1915,30 @@ var ShortcutTrader = (function () {
                             var bCount = bList.length || 0;
                             for (var b = 0; b < bCount; b++) {
                                 try {
-                                var item = bList[b];
-                                if (!item && bList.getItemAt) item = bList.getItemAt(b);
-                                if (!item) continue;
-                                var def   = item.GetBuffDefinition ? item.GetBuffDefinition() : null;
-                                var sType = String((item.GetType ? item.GetType() : '') || '');
-                                var bName = String((def && def.GetName_string ? def.GetName_string() : '') || sType);
-                                var rName = String((item.GetResourceName_string ? item.GetResourceName_string() : '') || '');
-                                var rawAmtStar = item.GetAmount ? item.GetAmount() : (item.amount || 1);
-                                var amt = typeof rawAmtStar === 'number' ? rawAmtStar : parseInt(String(rawAmtStar).replace(/[^\d]/g, ''), 10);
-                                if (isNaN(amt) || amt <= 0) amt = 1;
+                                    var item = bList[b];
+                                    if (!item && bList.getItemAt) item = bList.getItemAt(b);
+                                    if (!item) continue;
+                                    var def   = item.GetBuffDefinition ? item.GetBuffDefinition() : null;
+                                    var sType = String((item.GetType ? item.GetType() : '') || '');
+                                    var bName = String((def && def.GetName_string ? def.GetName_string() : '') || sType);
+                                    var rName = String((item.GetResourceName_string ? item.GetResourceName_string() : '') || '');
+                                    var rawAmtStar = item.GetAmount ? item.GetAmount() : (item.amount || 1);
+                                    var amt = typeof rawAmtStar === 'number' ? rawAmtStar : parseInt(String(rawAmtStar).replace(/[^\d]/g, ''), 10);
+                                    if (isNaN(amt) || amt <= 0) amt = 1;
 
-                                if (bName) stockMap[bName] = (stockMap[bName] || 0) + amt;
-                                var isDepositBuff = (String(bName || '').indexOf('FillDeposit') === 0 ||
-                                                     String(sType || '').indexOf('FillDeposit') === 0);
-                                if (rName && rName !== bName && !isDepositBuff) stockMap[rName] = (stockMap[rName] || 0) + amt;
-                                if (rName) stockMap[bName + '|' + rName] = (stockMap[bName + '|' + rName] || 0) + amt;
+                                    if (bName) stockMap[bName] = (stockMap[bName] || 0) + amt;
+                                    var isDepositBuff = (String(bName || '').indexOf('FillDeposit') === 0 ||
+                                        String(sType || '').indexOf('FillDeposit') === 0);
+                                    var isGunpowderAdventure = rName === 'Gunpowder' && (sType === 'Adventure' || bName === 'Adventure');
+                                    if (rName && rName !== bName && !isDepositBuff && !isGunpowderAdventure) stockMap[rName] = (stockMap[rName] || 0) + amt;
+                                    if (isGunpowderAdventure) stockMap['Adventure_Gunpowder'] = (stockMap['Adventure_Gunpowder'] || 0) + amt;
+                                    if (rName) stockMap[bName + '|' + rName] = (stockMap[bName + '|' + rName] || 0) + amt;
 
-                                if (sType === 'FillDeposit' || bName === 'FillDeposit') {
-                                    if (rName) {
-                                        stockMap['FillDeposit_' + rName] = (stockMap['FillDeposit_' + rName] || 0) + amt;
+                                    if (sType === 'FillDeposit' || bName === 'FillDeposit') {
+                                        if (rName) {
+                                            stockMap['FillDeposit_' + rName] = (stockMap['FillDeposit_' + rName] || 0) + amt;
+                                        }
                                     }
-                                }
                                 } catch (eItem) {
                                     debug('getPlayerStockMap star item error: ' + eItem);
                                 }
@@ -1744,7 +1967,7 @@ var ShortcutTrader = (function () {
         }
 
         function getItemInfo(name) {
-            if (!_resourceList) getResourceList();
+            if (!_resourceList && !_loading) getResourceList();
             return _itemsMap[name] || null;
         }
 
@@ -1752,6 +1975,7 @@ var ShortcutTrader = (function () {
             _friendsList  = null;
             _resourceList = null;
             _itemsMap     = {};
+            _loading      = false;
         }
 
         return {
@@ -1818,38 +2042,38 @@ var ShortcutTrader = (function () {
                 '  <div class="modal-dialog modal-lg">' +
                 '    <div class="modal-content">' +
                 '      <div class="modal-header">' +
-                '        <button type="button" class="st-x" data-dismiss="modal"></button>' +
-                '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + safeLoca("LAB", "SelectTradeResources", "Выбор товара") + '</h4>' +
+                '        <button type="button" class="st-x" data-dismiss="modal" title="' + escAttr(safeLoca('LAB', 'Close', t('close'))) + '"></button>' +
+                '        <h4 class="modal-title" id="' + MODAL_ID + '_Title">' + escAttr(safeLoca("LAB", "SelectTradeResources", t('select_item'))) + '</h4>' +
                 '      </div>' +
                 '      <div class="modal-body">' +
                 '        <div class="st-picker-search-bar">' +
                 '          <div class="st-psb-search">' +
-                '            <span class="st-search">' + Design.ic('SearchBtnIcon', 18, 18) + '<input type="text" id="' + MODAL_ID + '_Search" placeholder="' + escAttr(safeLoca('LAB', 'Filter', 'Поиск товара...')) + '"></span>' +
+                '            <span class="st-search">' + Design.ic('SearchBtnIcon', 18, 18) + '<input type="text" id="' + MODAL_ID + '_Search" placeholder="' + escAttr(safeLoca('LAB', 'Filter', t('search_placeholder'))) + '"></span>' +
                 '          </div>' +
                 '          <div class="st-psb-toggles">' +
-                '            <label class="st-check st-check-pill" title="' + safeLoca("LAB", "Available", "Только в наличии") + '">' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(safeLoca("LAB", "Available", t('available_only'))) + '">' +
                 '              <input type="checkbox" id="' + MODAL_ID + '_StockOnly">' +
                 '              <span class="st-check-box"></span>' +
-                '              <span class="st-check-text">' + safeLoca("LAB", "Available", "В наличии") + '</span>' +
+                '              <span class="st-check-text">' + escAttr(safeLoca("LAB", "Available", t('available'))) + '</span>' +
                 '            </label>' +
-                '            <label class="st-check st-check-pill" title="' + safeLoca("LAB", "IncludeStar", "Учитывать запасы в звездном меню") + '">' +
+                '            <label class="st-check st-check-pill" title="' + escAttr(t('include_star')) + '">' +
                 '              <input type="checkbox" id="' + MODAL_ID + '_IncludeStar" checked="checked">' +
                 '              <span class="st-check-box"></span>' +
-                '              <span class="st-check-text">+ ' + safeLoca("LAB", "StarMenu", "Звезда") + '</span>' +
+                '              <span class="st-check-text">+ ' + escAttr(safeLoca("LAB", "StarMenu", t('star_menu'))) + '</span>' +
                 '            </label>' +
                 '          </div>' +
                 '        </div>' +
                 '        <div class="st-picker-tabs" id="' + MODAL_ID + '_Tabs"></div>' +
                 '        <div class="st-picker-grid" id="' + MODAL_ID + '_Grid"></div>' +
                 '      </div>' +
-                '      <div class="modal-footer" style="padding:10px 22px 18px 22px !important;margin-top:0px !important;border-top:0px !important;">' +
-                '        <div id="' + MODAL_ID + '_PreviewBar" style="float:left;text-align:left;max-width:360px;height:36px;line-height:36px;overflow:hidden;white-space:nowrap;">' +
+                '      <div class="modal-footer">' +
+                '        <div id="' + MODAL_ID + '_PreviewBar" style="float:left;text-align:left;max-width:300px;height:36px;line-height:36px;overflow:hidden;white-space:nowrap;">' +
                 '          <span id="' + MODAL_ID + '_PreviewIcon" style="display:inline-block;vertical-align:middle;margin-right:8px;width:34px;height:34px;"></span>' +
-                '          <span id="' + MODAL_ID + '_PreviewName" style="display:inline-block;vertical-align:middle;color:#ffd88a;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;overflow:hidden;text-overflow:ellipsis;max-width:310px;"></span>' +
+                '          <span id="' + MODAL_ID + '_PreviewName" style="display:inline-block;vertical-align:middle;color:#ffd88a;font-weight:bold;font-size:13px;text-shadow:1px 1px 2px #000;overflow:hidden;text-overflow:ellipsis;max-width:250px;"></span>' +
                 '        </div>' +
                 '        <div style="float:right;">' +
-                '          <button type="button" class="st-btn st-act" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled">' + Design.icon('ButtonIconAcceptLoot', 36, 20) + '<span>' + escAttr(safeLoca('LAB', 'Confirm', 'Подтвердить')) + '</span></button>' +
-                '          <button type="button" class="st-btn btnClose" data-dismiss="modal">' + Design.icon('Close', 20, 18) + '<span>' + escAttr(safeLoca('LAB', 'Close', 'Закрыть')) + '</span></button>' +
+                '          <button type="button" class="st-btn st-act" id="' + MODAL_ID + '_ConfirmBtn" disabled="disabled">' + Design.icon('ButtonIconAcceptLoot', 36, 20) + '<span>' + escAttr(safeLoca('LAB', 'Confirm', t('confirm'))) + '</span></button>' +
+                '          <button type="button" class="st-btn btnClose" data-dismiss="modal">' + Design.icon('Close', 20, 18) + '<span>' + escAttr(safeLoca('LAB', 'Close', t('close'))) + '</span></button>' +
                 '        </div>' +
                 '        <div style="clear:both;"></div>' +
                 '      </div>' +
@@ -1957,15 +2181,13 @@ var ShortcutTrader = (function () {
             _curCategory      = 'ALL';
             _selectedItemName = null;
 
-            $('#' + MODAL_ID).find('.modal-content').css({ 'border': 'none', 'box-shadow': 'none' });
-
             $('#' + MODAL_ID + '_StockOnly').prop('checked', false);
             $('#' + MODAL_ID + '_IncludeStar').prop('checked', true);
             $('#' + MODAL_ID + '_Search').val('');
 
             var titleText = targetSlot === 'offer'
-                ? safeLoca("QUL", "DaiTheProposal", "Предложение")
-                : safeLoca("LAB", "Cost", "Стоимость");
+                ? safeLoca("QUL", "DaiTheProposal", t('offer'))
+                : safeLoca("LAB", "Cost", t('cost'));
             $('#' + MODAL_ID + '_Title').html(Design.icon('StarMenuTabIconAll', 34, 34, 'st-ti') + escAttr(titleText));
             Design.flushIcons();
 
@@ -1974,8 +2196,9 @@ var ShortcutTrader = (function () {
             $('#' + MODAL_ID + '_PreviewIcon').empty();
             $('#' + MODAL_ID + '_PreviewName')
                 .css({ color: '#c4a675', fontStyle: 'italic' })
-                .text(safeLoca("LAB", "SelectTradeResources", "Нажмите на ресурс для выбора..."))
-                .removeAttr('title');
+                .text(safeLoca("LAB", "SelectTradeResources", t('select_item')))
+                .removeAttr('title')
+                .removeAttr('data-st-tip');
             $('#' + MODAL_ID + '_PreviewBar').show();
             $('#' + MODAL_ID + '_ConfirmBtn')
                 .prop('disabled', true)
@@ -1994,7 +2217,7 @@ var ShortcutTrader = (function () {
                 renderGrid();
             } else {
                 $('#' + MODAL_ID + '_Grid').html('<div style="text-align:center;padding:25px;color:#8a7050;">' +
-                    safeLoca("LAB", "Loading", "Загрузка...") + '</div>');
+                    escAttr(safeLoca("LAB", "Loading", t('loading'))) + '</div>');
                 setTimeout(function () {
                     if (buildJob !== _buildJob) return;
                     renderGrid();
@@ -2009,7 +2232,7 @@ var ShortcutTrader = (function () {
             var categories = GameDataSource.getResourceList();
             var tabsHtml   = [];
 
-            var allLabel = safeLoca("LAB", "All", "Все");
+            var allLabel = safeLoca("LAB", "All", t('all'));
             tabsHtml.push('<span class="st-picker-tab' + (_curCategory === 'ALL' ? ' active' : '') + '" data-cat="ALL">' + allLabel + '</span>');
 
             for (var c = 0; c < categories.length; c++) {
@@ -2040,12 +2263,12 @@ var ShortcutTrader = (function () {
             _stockTs  = Date.now();
             if (!_tiles) return;
             for (var i = 0; i < _tiles.length; i++) {
-                var t   = _tiles[i];
-                var stk = GameDataSource.getItemStock(t.item, _stockMap);
-                if (stk === t.stock) continue;
-                t.stock = stk;
-                if (t.badge) t.badge.innerHTML = stk > 0 ? formatStockBadge(stk) : '';
-                t.el.setAttribute('title', tileTitle(t.item, stk));
+                var tile = _tiles[i];
+                var stk  = GameDataSource.getItemStock(tile.item, _stockMap);
+                if (stk === tile.stock) continue;
+                tile.stock = stk;
+                if (tile.badge) tile.badge.innerHTML = stk > 0 ? formatStockBadge(stk) : '';
+                tile.el.setAttribute('title', tileTitle(tile.item, stk));
             }
         }
 
@@ -2065,7 +2288,7 @@ var ShortcutTrader = (function () {
                     if (byName[item.name]) { byName[item.name].cats[cat.categoryName] = true; continue; }
                     if (item._searchKey === undefined) {
                         item._searchKey = ((item.localizedName || '') + '\n' + (item.name || '') + '\n' +
-                                           (cat.localizedCategoryName || '')).toLowerCase();
+                            (cat.localizedCategoryName || '')).toLowerCase();
                     }
                     var stk  = GameDataSource.getItemStock(item, _stockMap);
                     var cats = {}; cats[cat.categoryName] = true;
@@ -2084,7 +2307,7 @@ var ShortcutTrader = (function () {
                 }
             }
             html.push('<div class="st-picker-empty" style="display:none;text-align:center;padding:25px;color:#8a7050;">' +
-                      safeLoca("LAB", "NotFound", "Ничего не найдено") + '</div>');
+                escAttr(safeLoca("LAB", "NotFound", t('not_found'))) + '</div>');
 
             grid.innerHTML = html.join('');
             var nodes = grid.children;
@@ -2107,8 +2330,8 @@ var ShortcutTrader = (function () {
             for (var i = 0; i < _tiles.length; i++) {
                 var t   = _tiles[i];
                 var vis = (_curCategory === 'ALL' || t.cats[_curCategory] === true) &&
-                          (!_onlyInStock || t.stock > 0) &&
-                          (!_searchQuery || t.item._searchKey.indexOf(_searchQuery) !== -1);
+                    (!_onlyInStock || t.stock > 0) &&
+                    (!_searchQuery || t.item._searchKey.indexOf(_searchQuery) !== -1);
                 if (vis !== t.visible) {
                     t.visible = vis;
                     if (vis) t.el.className = (' ' + t.el.className + ' ').replace(' st-hidden ', ' ').replace(/^\s+|\s+$/g, '');
@@ -2161,6 +2384,7 @@ var ShortcutTrader = (function () {
             if (bName === 'FillDeposit' || nName === 'FillDeposit') {
                 return rName ? ('FillDeposit_' + rName) : 'FillDeposit';
             }
+            if ((bName === 'Adventure' || nName === 'Adventure') && rName === 'Gunpowder') return 'Adventure_Gunpowder';
             return nName || rName || bName || '';
         }
 
@@ -2387,8 +2611,7 @@ var ShortcutTrader = (function () {
                     friendsTrades:     [],
                     marketTrades:      [],
                     useClassicInput:   false
-                },
-                modalInitialized: false
+                }
             };
         }
 
@@ -2478,8 +2701,6 @@ var ShortcutTrader = (function () {
             modalData:         SCRIPT_CONST.PREFIX + '_FriendTraderModalData',
             modeMarketBtn:     SCRIPT_CONST.PREFIX + '_ModeMarket',
             modeFriendBtn:     SCRIPT_CONST.PREFIX + '_ModeFriend',
-            modeFriendLbl:     SCRIPT_CONST.PREFIX + '_MainModeLabel',
-            modeClassicBtn:    SCRIPT_CONST.PREFIX + '_ModeClassicBtn',
             modeRichBtn:       SCRIPT_CONST.PREFIX + '_ModeRichBtn',
             slotInfo:          SCRIPT_CONST.PREFIX + '_SlotInfo',
             selectCounter:     SCRIPT_CONST.PREFIX + '_SelectCounter',
@@ -2508,7 +2729,6 @@ var ShortcutTrader = (function () {
             offerResourceImg: SCRIPT_CONST.PREFIX + '_OfferResourceImg',
             costResourceImg:  SCRIPT_CONST.PREFIX + '_CostResourceImg',
             resetBtn:         SCRIPT_CONST.PREFIX + '_reset-btn',
-            sendAllBtn:       SCRIPT_CONST.PREFIX + '_send-all-btn',
             selectTrade:      SCRIPT_CONST.PREFIX + '_select-trade-chkbox',
             selectAllBtn:     SCRIPT_CONST.PREFIX + '_select-trade-btn',
             saveTemplateBtn:  SCRIPT_CONST.PREFIX + '_save-temp-btn',
@@ -2526,7 +2746,7 @@ var ShortcutTrader = (function () {
             if (!$t.length) return;
             var h = Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 34, 34, 'st-ti') + escAttr(SCRIPT_CONST.NAME);
             if (templateName) {
-                h += '<span class="st-tag" title="' + escAttr(safeLoca('LAB', 'AvatarCurrentSelection', 'Текущий выбор')) + '">' +
+                h += '<span class="st-tag" title="' + escAttr(safeLoca('LAB', 'AvatarCurrentSelection', t('current_selection'))) + '">' +
                      Design.icon('ChangeLogIcon', 18, 18) + escAttr(templateName) + '</span>';
             }
             $t.html(h);
@@ -2540,7 +2760,7 @@ var ShortcutTrader = (function () {
         function isSettingsOpen() { return _showSettings; }
 
         function secondsText(ms) {
-            var n = ms / 1000, p = String(safeLoca('FOR', 'SecondsShort', '{0} сек'));
+            var n = ms / 1000, p = String(safeLoca('FOR', 'SecondsShort', t('seconds_short')));
             return p.indexOf('{0}') >= 0 ? p.replace('{0}', n) : n + ' ' + p;
         }
 
@@ -2555,7 +2775,7 @@ var ShortcutTrader = (function () {
                     (i === SEND_DELAYS.length - 1 ? ' st-last' : '') + (cur === SEND_DELAYS[i] ? ' st-act' : '') +
                     '" data-v="' + SEND_DELAYS[i] + '">' + escAttr(secondsText(SEND_DELAYS[i])) + '</span>';
             }
-            $w.html('<div class="st-set"><div class="st-sg"><span class="st-sl">Пауза между ордерами:</span>' +
+            $w.html('<div class="st-set"><div class="st-sg"><span class="st-sl">' + escAttr(t('send_delay')) + '</span>' +
                 '<span class="st-segs">' + seg + '</span></div></div>');
         }
 
@@ -2567,8 +2787,8 @@ var ShortcutTrader = (function () {
 
         function renderHeader() {
             var isMarket  = SettingsService.isMarketModeON();
-            var marketLbl = loca.GetText('LAB', 'Marketplace');
-            var friendLbl = loca.GetText('LAB', 'Friends');
+            var marketLbl = safeLoca('LAB', 'Marketplace', 'Marketplace');
+            var friendLbl = safeLoca('LAB', 'Friends', t('friends'));
 
             // Market / friends as a segmented switch (Buff Manager settings look).
             var modeSwitch =
@@ -2583,8 +2803,8 @@ var ShortcutTrader = (function () {
 
             var isClassic = SettingsService.isClassicInput();
             var richIcon  = Design.icon(['StarMenuTabIconAll', 'SearchBtnIcon', 'ButtonIconMagnifier'], 20, 20) || '<span>&#8862;</span>';
-            var modeTitleRich  = safeLoca('LAB', 'Filter', 'Удобный UI (каталог с поиском): ВКЛ');
-            var modeTitleQuick = safeLoca('LAB', 'Filter', 'Удобный UI (каталог с поиском): ВЫКЛ — быстрый ввод');
+            var modeTitleRich  = t('catalog_ui_on');
+            var modeTitleQuick = t('catalog_ui_off');
             var inputModeSwitch =
                 '<button type="button" class="st-btn st-sm st-icon' + (!isClassic ? ' active' : '') + '" id="' + UIMap.ids.modeRichBtn + '"' +
                 ' data-title-on="' + escAttr(modeTitleRich) + '" data-title-off="' + escAttr(modeTitleQuick) + '"' +
@@ -2592,7 +2812,7 @@ var ShortcutTrader = (function () {
 
             var settingsBtn =
                 '<button type="button" class="st-btn st-sm st-icon FT_SettingsBtn' + (isSettingsOpen() ? ' active' : '') + '"' +
-                ' title="' + escAttr(safeLoca('LAB', 'ToggleOptionsPanel', 'Настройки')) + '">' +
+                ' title="' + escAttr(safeLoca('LAB', 'ToggleOptionsPanel', t('settings'))) + '">' +
                 (Design.icon('OptionsButtonOptions', 22, 22) || '<span>&#9881;</span>') + '</button>';
 
             // Info bar: mode switch and slot status on the left, input mode on the right.
@@ -2606,12 +2826,12 @@ var ShortcutTrader = (function () {
                 '</div>';
 
             var tableHeadHtml = createTableRow([
-                [4, safeLoca('QUL', 'DaiTheProposal', 'Предложение')],
-                [4, safeLoca('LAB', 'Cost', 'Стоимость')],
-                [2, '<span id="tableHeader">' + safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? 'Лот' : 'Друг') + '</span>'],
-                [2, '<label class="st-check st-check-all" title="' + escAttr(safeLoca('TOT', 'SelectAllTip', 'Выбрать все')) + '">' +
+                [4, safeLoca('QUL', 'DaiTheProposal', t('offer'))],
+                [4, safeLoca('LAB', 'Cost', t('cost'))],
+                [2, '<span id="tableHeader">' + escAttr(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? t('lot') : t('friends'))) + '</span>'],
+                [2, '<label class="st-check st-check-all" title="' + escAttr(safeLoca('TOT', 'SelectAllTip', t('select_all'))) + '">' +
                     '<input type="checkbox" class="FT_SelectAllChk"><span class="st-check-box"></span>' +
-                    '<span class="st-check-text">' + escAttr(safeLoca('LAB', 'SelectAll', 'Выбрать все')) + '</span></label>']
+                    '<span class="st-check-text">' + escAttr(safeLoca('LAB', 'SelectAll', t('select_all'))) + '</span></label>']
             ], true);
 
             var $modal = $('#' + UIMap.ids.modalData);
@@ -2626,8 +2846,9 @@ var ShortcutTrader = (function () {
             renderSettings();
 
             Design.flushIcons();
-            renderSlotInfo();
-            updateSelectCounter();
+            var remaining = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : 0;
+            renderSlotInfo(remaining);
+            updateSelectCounter(remaining);
         }
 
         function renderBody() {
@@ -2641,16 +2862,19 @@ var ShortcutTrader = (function () {
                 .find('.' + UIMap.classes.tradesContainer)
                 .empty();
 
+            var rows = [];
             for (var i = 0; i < trades.length; i++) {
                 var trade = trades[i];
                 if (isMarket  && trade.userId !== 0) continue;
                 if (!isMarket && trade.userId === 0) continue;
-                $container.append(renderTradeRow(trade, i));
+                rows.push(renderTradeRow(trade, i));
             }
+            if (rows.length) $container.append(rows.join(''));
 
             Design.flushIcons();
-            renderSlotInfo();
-            updateSelectCounter();
+            var remaining = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : 0;
+            renderSlotInfo(remaining);
+            updateSelectCounter(remaining);
             fitTable();
         }
 
@@ -2669,8 +2893,8 @@ var ShortcutTrader = (function () {
                 '<div class="st-frt">' +
                 Design.btn(UIMap.classes.resetBtn, 'ButtonIconThrowAway', 24, 23, getText('btn_reset')) +
                 Design.btn(UIMap.classes.selectAllBtn + ' st-act', 'ButtonIconAcceptLoot', 36, 20, sendTxt,
-                    sendTxt + ' ' + loca.GetText('LAB', 'SelectedResource'), '<span class="st-badge">0</span>') +
-                Design.btn('btnClose', 'Close', 20, 18, safeLoca('LAB', 'Close', 'Закрыть'), '', '', 'data-dismiss="modal"') +
+                    sendTxt + ' ' + safeLoca('LAB', 'SelectedResource', t('selected')), '<span class="st-badge">0</span>') +
+                Design.btn('btnClose', 'Close', 20, 18, safeLoca('LAB', 'Close', t('close')), '', '', 'data-dismiss="modal"') +
                 '</div>'
             );
             Design.flushIcons();
@@ -2699,47 +2923,51 @@ var ShortcutTrader = (function () {
             var isMarket = SettingsService.isMarketModeON();
             $('#' + UIMap.ids.modeMarketBtn).toggleClass('st-act', isMarket);
             $('#' + UIMap.ids.modeFriendBtn).toggleClass('st-act', !isMarket);
-            $('#tableHeader').text(loca.GetText("LAB", isMarket ? "Lot" : "Friends"));
-            $('#' + UIMap.ids.modeFriendLbl).text(loca.GetText("LAB", isMarket ? "Marketplace" : "Friends"));
+            $('#tableHeader').text(safeLoca('LAB', isMarket ? 'Lot' : 'Friends', isMarket ? t('lot') : t('friends')));
         }
 
-        function renderSlotInfo() {
+        function renderSlotInfo(remaining) {
             if (!SettingsService.isMarketModeON()) {
                 $('#' + UIMap.ids.slotInfo).hide();
                 return;
             }
-            var remaining = SlotCapacity.getRemainingMarketCapacity();
+            if (remaining === undefined) remaining = SlotCapacity.getRemainingMarketCapacity();
             var maxCoins  = SlotCapacity.getMaxCoinsSlots();
             var total     = maxCoins + 1;
             var used      = total - remaining;
             var cls  = remaining === 0 ? 'st-bad' : remaining <= 2 ? 'st-warn' : 'st-good';
             var warn = remaining === 0
-                ? ' <span class="st-bad">&#9888; ' + safeLoca('LAB', 'NoSlots', 'Нет мест!') + '</span>'
-                : ' <span class="st-dim">(' + lbl(safeLoca('LAB', 'Available', 'Доступно')) + ': ' + remaining + ')</span>';
+                ? ' <span class="st-bad">&#9888; ' + escAttr(safeLoca('LAB', 'NoSlots', t('no_slots'))) + '</span>'
+                : ' <span class="st-dim">(' + escAttr(lbl(safeLoca('LAB', 'Available', t('available')))) + ': ' + remaining + ')</span>';
 
             $('#' + UIMap.ids.slotInfo)
                 .show()
                 .html(Design.icon(['Trade', SCRIPT_CONST.MODE_ICONS.MARKET], 20, 18) +
-                    lbl(safeLoca('LAB', 'Slot', 'Место')) + ': <b class="' + cls + '">' + used + ' / ' + total + '</b>' + warn);
+                    escAttr(lbl(safeLoca('LAB', 'Slot', t('slot')))) + ': <b class="' + cls + '">' + used + ' / ' + total + '</b>' + warn);
             Design.flushIcons();
         }
 
         // The "select all" box in the table header follows the row checkboxes.
-        function syncSelectAll($boxes, checked) {
+        function syncSelectAll($boxes, checked, remaining) {
             var $all = $('#' + UIMap.ids.modal).find('.FT_SelectAllChk');
             if (!$all.length) return;
             var total = $boxes.length;
             var limit = SettingsService.isMarketModeON()
-                ? Math.min(total, SlotCapacity.getRemainingMarketCapacity()) : total;
+                ? Math.min(total, remaining !== undefined ? remaining : SlotCapacity.getRemainingMarketCapacity()) : total;
             $all.prop('disabled', limit <= 0 && checked === 0)
                 .prop('checked', checked > 0 && checked >= limit);
             $all.closest('.st-check').toggleClass('st-part', checked > 0 && checked < limit);
         }
 
-        function updateSelectCounter() {
+        function updateSelectCounter(remaining) {
             var $counter = $('#' + UIMap.ids.selectCounter);
             var $boxes   = $('.' + UIMap.classes.selectTrade);
             var checked  = $boxes.filter(':checked').length;
+            var isMarket = SettingsService.isMarketModeON();
+
+            if (isMarket && remaining === undefined) {
+                remaining = SlotCapacity.getRemainingMarketCapacity();
+            }
 
             // Selected rows are highlighted; the footer buttons follow the selection.
             $boxes.each(function () {
@@ -2748,15 +2976,14 @@ var ShortcutTrader = (function () {
             var $m = $('#' + UIMap.ids.modal);
             $m.find('.' + UIMap.classes.selectAllBtn).prop('disabled', checked === 0)
                 .find('.st-badge').text(checked);
-            syncSelectAll($boxes, checked);
+            syncSelectAll($boxes, checked, remaining);
 
-            if (!SettingsService.isMarketModeON()) {
+            if (!isMarket) {
                 $counter.text('');
                 $boxes.prop('disabled', false);
                 return;
             }
 
-            var remaining = SlotCapacity.getRemainingMarketCapacity();
             var cls = checked === 0 ? ''
                 : checked < remaining ? 'st-good'
                 : checked === remaining ? 'st-warn'
@@ -2764,7 +2991,7 @@ var ShortcutTrader = (function () {
 
             $counter.html(
                 Design.icon('CheckMarkYellow', 18, 18) +
-                lbl(safeLoca('LAB', 'OrdersWaiting', 'Выбрано')) + ': <b' + (cls ? ' class="' + cls + '"' : '') + '>' +
+                escAttr(lbl(t('selected'))) + ': <b' + (cls ? ' class="' + cls + '"' : '') + '>' +
                 checked + ' / ' + remaining + '</b>'
             );
             Design.flushIcons();
@@ -2801,7 +3028,7 @@ var ShortcutTrader = (function () {
                 'class': 'st-select-trigger',
                 title:   firstLabel,
                 html:    '<span class="st-select-label">' + firstLabel + '</span>' +
-                         '<span class="st-select-arrow">&#9660;</span>'
+                    '<span class="st-select-arrow">&#9660;</span>'
             });
 
             var $menu = $('<div>', {
@@ -2809,7 +3036,7 @@ var ShortcutTrader = (function () {
             });
             if (items.length > 5) {
                 $menu.append('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                    escAttr(safeLoca("LAB", "Filter", "Поиск...")) + '"></div>');
+                    escAttr(safeLoca("LAB", "Filter", t('search_placeholder'))) + '"></div>');
             }
 
             for (var j = 0; j < items.length; j++) {
@@ -2861,7 +3088,7 @@ var ShortcutTrader = (function () {
                 var offerSlotBtn  = $('<div>', {
                     id:        UIMap.ids.offerSlotBtn,
                     'class':   'st-slot-btn st-btn st-sm st-icon',
-                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')',
+                    title:     offerItemName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedOfferRes, null, '20px')
                 });
@@ -2871,7 +3098,7 @@ var ShortcutTrader = (function () {
                 var costSlotBtn  = $('<div>', {
                     id:        UIMap.ids.costSlotBtn,
                     'class':   'st-slot-btn st-btn st-sm st-icon',
-                    title:     costItemName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')',
+                    title:     costItemName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')',
                     style:     'display:inline-block;vertical-align:middle;margin-right:6px;',
                     html:      getItemIconTag(_selectedCostRes, null, '20px')
                 });
@@ -2890,7 +3117,7 @@ var ShortcutTrader = (function () {
                     friendItems.push({ value: friends[f].id, label: friends[f].name });
                 }
                 if (!friendItems.length) {
-                    friendItems.push({ value: 0, label: safeLoca("LAB", "None", "Нет") });
+                    friendItems.push({ value: 0, label: safeLoca("LAB", "None", t('none')) });
                 }
                 targetDropdown = createSettlersDropdown(UIMap.ids.friendSelector(mode), friendItems, '140px');
             } else {
@@ -2910,7 +3137,7 @@ var ShortcutTrader = (function () {
             var addBtn = $('<div>', {
                 id:        UIMap.classes.addTradeBtn,
                 'class':   UIMap.classes.addTradeBtn + ' st-add-btn st-btn st-sm st-icon',
-                title:     safeLoca("LAB", "Add", "Добавить лот"),
+                title:     safeLoca("LAB", "Add", t('add_lot')),
                 html:      addBtnImg
             });
 
@@ -2934,18 +3161,18 @@ var ShortcutTrader = (function () {
             var delBtn = $('<div>', {
                 'class':      UIMap.classes.deleteTrade + ' st-del',
                 'data-index': index,
-                title:        safeLoca('LAB', 'Delete', 'Удалить'),
+                title:        safeLoca('LAB', 'Delete', t('delete')),
                 html:         Design.has('Close') ? '' : getItemIconTag('Close', null, '20px')
             });
 
             var sendBtn = $('<div>', {
                 'class':      UIMap.classes.sendTrade + ' st-ico-btn',
                 'data-index': index,
-                title:        safeLoca('LAB', 'Trade', 'Отправить лот'),
+                title:        safeLoca('LAB', 'Trade', t('send_lot')),
                 html:         Design.icon('Trade', 24, 22) || getItemIconTag('Trade', null, '22px')
             });
 
-            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca('LAB', 'Select', 'Выбрать') })
+            var checkBox = $('<label>', { 'class': 'st-check st-check-row', title: safeLoca('LAB', 'Select', t('select')) })
                 .append($('<input>', {
                     type:         'checkbox',
                     'class':      UIMap.classes.selectTrade,
@@ -2982,7 +3209,7 @@ var ShortcutTrader = (function () {
             var optHtml = [], menuHtml = [];
             var selLabel = '', firstLabel = '';
             menuHtml.push('<div class="st-select-search-wrap"><input type="text" class="st-select-search" placeholder="' +
-                          escAttr(safeLoca("LAB", "Filter", "Поиск...")) + '"></div>');
+                escAttr(safeLoca("LAB", "Filter", t('search_placeholder'))) + '"></div>');
             for (var c = 0; c < categories.length; c++) {
                 var cat = categories[c];
                 optHtml.push('<optgroup label="' + escAttr(cat.localizedCategoryName) + '">');
@@ -2995,19 +3222,19 @@ var ShortcutTrader = (function () {
                     if (isSel) selLabel = lbl;
                     optHtml.push('<option value="' + escAttr(it.name) + '"' + (isSel ? ' selected="selected"' : '') + '>' + escAttr(lbl) + '</option>');
                     menuHtml.push('<div class="st-select-option' + (isSel ? ' selected' : '') + '" data-value="' + escAttr(it.name) +
-                                  '" title="' + escAttr(lbl) + '">' + escAttr(lbl) + '</div>');
+                        '" title="' + escAttr(lbl) + '">' + escAttr(lbl) + '</div>');
                 }
                 optHtml.push('</optgroup>');
             }
             if (!selLabel) selLabel = firstLabel;
             return $(
                 '<div class="st-select-wrapper st-res-select" style="width:150px;margin-left:4px;">' +
-                  '<select id="' + id + '" style="display:none !important;">' + optHtml.join('') + '</select>' +
-                  '<div class="st-select-trigger" title="' + escAttr(selLabel) + '">' +
-                    '<span class="st-select-label">' + escAttr(selLabel) + '</span>' +
-                    '<span class="st-select-arrow">&#9660;</span>' +
-                  '</div>' +
-                  '<div class="st-select-menu st-res-menu">' + menuHtml.join('') + '</div>' +
+                '<select id="' + id + '" style="display:none !important;">' + optHtml.join('') + '</select>' +
+                '<div class="st-select-trigger" title="' + escAttr(selLabel) + '">' +
+                '<span class="st-select-label">' + escAttr(selLabel) + '</span>' +
+                '<span class="st-select-arrow">&#9660;</span>' +
+                '</div>' +
+                '<div class="st-select-menu st-res-menu">' + menuHtml.join('') + '</div>' +
                 '</div>'
             );
         }
@@ -3022,10 +3249,6 @@ var ShortcutTrader = (function () {
                 'class': 'form-control',
                 style:   'display:inline-block;width:' + (width || '75px') + ';height:26px;vertical-align:middle;text-align:right;'
             });
-        }
-
-        function createButton(classes, text) {
-            return $('<button>').addClass('btn ' + classes).text(text);
         }
 
         return {
@@ -3069,7 +3292,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.offerSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')');
                     }, _selectedOfferRes);
                 })
                 .off('click', '#' + UIMap.ids.costSlotBtn)
@@ -3080,7 +3303,7 @@ var ShortcutTrader = (function () {
                         var locName = info ? info.localizedName : getItemLocalizedName(selectedName);
                         $('#' + UIMap.ids.costSlotBtn)
                             .html(getItemIconTag(selectedName, null, '20px'))
-                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", "Нажмите для выбора") + ')');
+                            .attr('title', locName + ' (' + safeLoca("LAB", "Select", t('click_select')) + ')');
                     }, _selectedCostRes);
                 })
                 .off('click', '#' + UIMap.ids.modeRichBtn)
@@ -3212,8 +3435,6 @@ var ShortcutTrader = (function () {
             $modal
                 .off('click', '.' + UIMap.classes.resetBtn)
                 .on('click',  '.' + UIMap.classes.resetBtn, handleReset)
-                .off('click', '.' + UIMap.classes.sendAllBtn)
-                .on('click',  '.' + UIMap.classes.sendAllBtn, handleSubmitAll)
                 .off('click', '.' + UIMap.classes.selectAllBtn)
                 .on('click',  '.' + UIMap.classes.selectAllBtn, handleSubmitAllSelected)
                 .off('click', '.' + UIMap.classes.saveTemplateBtn)
@@ -3344,16 +3565,16 @@ var ShortcutTrader = (function () {
         }
 
         function handleReset() {
+            var wasMarket = SettingsService.isMarketModeON();
             SettingsService.resetState();
             SettingsService.saveSettings();
+            UIRenderer.renderTitle('');
+            if (!wasMarket) {
+                UIRenderer.updateModeButtons();
+                $('.' + UIMap.classes.addRowContainer).empty();
+                UIRenderer.addTradeRow(SettingsService.getTradeModeType());
+            }
             UIRenderer.renderBody();
-        }
-
-        function handleSubmitAll() {
-            var trades = SettingsService.getCurrentTrades();
-            if (!trades.length) return;
-            $('#' + UIMap.ids.modal).modal('hide');
-            TradeService.send(trades);
         }
 
         function handleSubmitAllSelected() {
@@ -3472,8 +3693,9 @@ var ShortcutTrader = (function () {
         function refreshSlotUI() {
             try {
                 if ($('#' + UIMap.ids.slotInfo).length) {
-                    UIRenderer.renderSlotInfo();
-                    UIRenderer.updateSelectCounter();
+                    var remaining = SettingsService.isMarketModeON() ? SlotCapacity.getRemainingMarketCapacity() : 0;
+                    UIRenderer.renderSlotInfo(remaining);
+                    UIRenderer.updateSelectCounter(remaining);
                 }
             } catch (eR) {}
         }
@@ -3579,6 +3801,7 @@ var ShortcutTrader = (function () {
     var TradeResources = (function () {
 
         function getResourceDef(name) {
+            if (name === 'Adventure_Gunpowder') return null;
             try {
                 return swmmo.getDefinitionByName("ServerState::gEconomics").GetResourcesDefaultDefinition(name);
             } catch (e) {
@@ -3597,6 +3820,9 @@ var ShortcutTrader = (function () {
                 if (name.indexOf('FillDeposit_') === 0) {
                     targetBuffName = 'FillDeposit';
                     targetResName = name.replace('FillDeposit_', '');
+                } else if (name === 'Adventure_Gunpowder') {
+                    targetBuffName = 'Adventure';
+                    targetResName = 'Gunpowder';
                 }
 
                 var buffs = getStarBuffs();
@@ -3617,6 +3843,8 @@ var ShortcutTrader = (function () {
 
                     if (targetBuffName === 'FillDeposit' || name.indexOf('FillDeposit_') === 0) {
                         if ((buffName === 'FillDeposit' || bType === 'FillDeposit') && resName === targetResName) isMatch = true;
+                    } else if (name === 'Adventure_Gunpowder') {
+                        isMatch = (buffName === 'Adventure' || bType === 'Adventure') && resName === 'Gunpowder';
                     } else if (buffName === name || resName === name || (buffName === targetBuffName && (!targetResName || resName === targetResName))) {
                         isMatch = true;
                     }
@@ -3699,6 +3927,9 @@ var ShortcutTrader = (function () {
             } else if (trade.costResName.indexOf('FillDeposit_') === 0) {
                 buff.buffName_string = 'FillDeposit';
                 buff.resourceName_string = trade.costResName.replace('FillDeposit_', '');
+            } else if (trade.costResName === 'Adventure_Gunpowder') {
+                buff.buffName_string = 'Adventure';
+                buff.resourceName_string = 'Gunpowder';
             } else {
                 buff.buffName_string = getResourceTypeByName(trade.costResName);
             }
@@ -3748,25 +3979,25 @@ var ShortcutTrader = (function () {
 
     var TradeNotify = {
         alertCannotAfford: function () {
-            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', 'Недостаточно ресурсов на складе!'));
+            game.showAlert(safeLoca('LAB', 'CannotAffordSendTrade', t('cannot_afford')));
         },
         alertAddFriend: function () {
-            game.showAlert(safeLoca('QUL', 'SocialMedium8', 'Друзья') + ' ' + safeLoca('LAB', 'AddFriend', 'Добавить друга'));
+            game.showAlert(safeLoca('QUL', 'SocialMedium8', t('friends')) + ' ' + safeLoca('LAB', 'AddFriend', t('add_friend')));
         },
         alertNoSlots: function () {
-            game.showAlert(safeLoca('LAB', 'NoSlots', 'Нет свободных торговых слотов!'));
+            game.showAlert(safeLoca('LAB', 'NoSlots', t('no_slots')));
         },
         alertSlotsTrimmed: function (req, allowed) {
             game.showAlert(
-                safeLoca('LAB', 'OrdersWaiting', 'Заказов ожидает') + ': ' + req + '. ' +
-                safeLoca('LAB', 'RemainingItemsPerPlayer', 'Разрешено слотов') + ': ' + allowed
+                safeLoca('LAB', 'OrdersWaiting', t('orders_waiting')) + ': ' + req + '. ' +
+                safeLoca('LAB', 'RemainingItemsPerPlayer', t('allowed_slots')) + ': ' + allowed
             );
         },
         showSuccess: function (trade, success, total) {
-            var msg = safeLoca('LAB', 'TradeOffer', 'Предложение сделки') + ' ';
+            var msg = safeLoca('LAB', 'TradeOffer', t('trade_offer')) + ' ';
             msg += trade.userId === 0
-                ? safeLoca('MES', 'TradeInitiated', 'выставлено на рынок')
-                : safeLoca('LAB', 'User', 'Игрок') + ': ' + trade.UserName;
+                ? safeLoca('MES', 'TradeInitiated', t('trade_initiated'))
+                : safeLoca('LAB', 'User', t('player')) + ': ' + trade.UserName;
             msg += ' (' + success + '/' + total + ')';
             game.showAlert(msg);
         }
@@ -3777,11 +4008,13 @@ var ShortcutTrader = (function () {
     function OpenShortCutTraderModal() {
         try {
             if (!game.gi.isOnHomzone()) {
-                game.showAlert(getText('not_home', null) || 'Вы должны быть на домашнем острове!');
+                var notHomeMsg = (typeof getText === 'function' ? getText('not_home', null) : '');
+                if (!notHomeMsg || notHomeMsg.indexOf('RES not found') === 0) notHomeMsg = t('not_home');
+                game.showAlert(notHomeMsg);
                 return;
             }
 
-            StyleManager.inject();
+            Design.inject();
 
             var state = SettingsService.getState();
             if (state.tradesData.zone_id !== game.gi.mCurrentViewedZoneID) SettingsService.resetState();
@@ -3798,7 +4031,7 @@ var ShortcutTrader = (function () {
             $head.children('a').remove();
             $head.find('.templateFile').remove();
             $head.append('<button type="button" class="st-x" data-dismiss="modal" title="' +
-                escAttr(safeLoca('LAB', 'Close', 'Закрыть')) + '"></button>');
+                escAttr(safeLoca('LAB', 'Close', t('close'))) + '"></button>');
             UIRenderer.renderTitle('');
 
             buildTemplates = new SaveLoadTemplate('short_trade', function (data, name) {
