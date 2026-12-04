@@ -3601,9 +3601,13 @@
         $('#buffManagerStyle2').remove();
         $('#buffManagerIcons').remove();
         if (window.__BUFF_MANAGER__ === API) window.__BUFF_MANAGER__ = null;
+        if (window.OpenBuffManagerModal === OpenBuffManagerModal) window.OpenBuffManagerModal = null;
     }
 
-    function openFromMenu() {
+    // Client hotkeys are saved under the handler's function name and fired as window[name](),
+    // so the menu handler must be reachable on window under exactly that name. The name is
+    // stored in the user's keybind settings: do not rename it.
+    function OpenBuffManagerModal() {
         // A window closed during a run keeps its template and results until they are looked at.
         if (!busy() && !S.rec && !S.unseen) resetAll();
         S.unseen = false;
@@ -3613,7 +3617,7 @@
     API = {
         version: VERSION,
         config: cfg,
-        open: openFromMenu,
+        open: OpenBuffManagerModal,
         refresh: function () { refresh(true); },
         dispose: dispose,
         queue: queueInfo,
@@ -3640,7 +3644,8 @@
     watchTick();
     E.watchT = setInterval(watchTick, WATCH_TICK);
     try {
-        addToolsMenuItem(txt('menu') || txt('title') || 'Buff Manager', openFromMenu);
+        window.OpenBuffManagerModal = OpenBuffManagerModal;
+        addToolsMenuItem(txt('menu') || txt('title') || 'Buff Manager', window.OpenBuffManagerModal);
     } catch (e) {
         log(e);
     }
