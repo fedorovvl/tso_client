@@ -173,5 +173,12 @@
       "longDesc": "Calculates realistic deposit depletion time and required refills until active buff expiry or end of event. Fully accounts for mine work time, warehouse and deposit walking distances, building upgrade levels, and resource-depleting buffs.",
       "author": "MadFx",
       "url": ""
+   },
+   "user_buff_manager.js": {
+      "name": "Buff Manager",
+      "shortDesc": "Template-based buff management with building analysis and queue.",
+      "longDesc": "Records and applies buff templates for home and friend islands. Analyzes building states, active buffs, star menu stock, and mine deposit duration before sending, and processes multiple templates in a paced FIFO queue with live progress tracking and recent template quick-launch.",
+      "author": "MadFx",
+      "url": ""
    }
 }
