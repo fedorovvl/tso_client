@@ -16,7 +16,15 @@
 
 		window.onload = function(){ 
 		   legacyHtmlLoader = window.htmlLoader || window.nativeWindow.stage.getChildAt(0);
-		   var loader = new air.Loader(); 
+		   air.NativeApplication.nativeApplication.addEventListener("invoke", onInvoke);
+		}
+
+		function loadClient()
+		{
+		   var loader = new air.Loader();
+		   loader.contentLoaderInfo.addEventListener(air.Event.INIT, function(event) {
+			   applyVisitSession(event.target.content);
+		   });
 		   loader.contentLoaderInfo.addEventListener(air.Event.COMPLETE, loadCompleteHandler)
 		   loader.load(new air.URLRequest("client.swf"));
 		   window.nativeWindow.stage.getChildAt(0).paintsDefaultBackground=false;
@@ -61,15 +69,10 @@
 			return result;
 		}
 		
-		function loadCompleteHandler(event)
+		function onInvoke(event)
 		{
-		  swmmo = event.target.content;
-		  window.nativeWindow.stage.addChild( swmmo ); 
-		  window.nativeWindow.stage.addEventListener(air.Event.RESIZE, onResize);
-		  window.nativeWindow.addEventListener("displayStateChange", onResize);
-		  window.nativeWindow.stage.addEventListener(window.runtime.flash.events.KeyboardEvent.KEY_DOWN, stageKeyDownListener);
-		  air.NativeApplication.nativeApplication.addEventListener("invoke", function(event) {
-			var p = rawArgs = parseParam(event.arguments[0].replace("tso://", ""));
+			if(rawArgs) { return; }
+			var p = rawArgs = parseParam((event.arguments[0] || "").replace("tso://", ""));
 			if(p["window"] && p["window"] == "fullscreen") { window.nativeWindow.stage.displayState = "fullScreenInteractive"; }
 			if(p["window"] && p["window"] == "maximized") { window.nativeWindow.maximize(); }
 			if(p["window"] && p["window"] == "minimized") { window.nativeWindow.minimize(); }
@@ -78,19 +81,42 @@
 			if(p["clientconfig"]) { settingsFile = unescape(p["clientconfig"]); }
 			if(p["authrandom"]) { expAuth = p["authrandom"]; }
 			if(p["flexid"]) { expFlex = p["flexid"]; }
-			if(p["zoneid"]) { expZone = p["zoneid"]; }
+			if(p["zoneid"] && p["zoneid"] != "null") { expZone = p["zoneid"]; }
 			if(p["dropboxApiKey"]) { dropboxApiKey = decodeURIComponent(p["dropboxApiKey"]); }
 			if(p["dropboxApiRefresh"]) { dropboxApiRefresh = decodeURIComponent(p["dropboxApiRefresh"]); }
 			convertSettings();
-		  });
-		  loadInterval = setInterval(function(){ 
-		    try {
-				if(expZone != null) {
-				  swmmo.getDefinitionByName("defines").CLIENT_AUTHRANDOM = expAuth;
-				  swmmo.getDefinitionByName("mx.messaging::FlexClient").getInstance().id = expFlex;
-				  swmmo.getDefinitionByName("defines").CLIENT_ZONEID = expZone;
+			if(expZone != null) { visitArguments = new window.runtime.Array(event.arguments[0]); }
+			loadClient();
+		}
+
+		// The adventure SWF can read its session before the first GUI poll.
+		var visitArguments;
+		function applyVisitSession(client)
+		{
+			if(expZone == null) { return; }
+			try {
+				if(client.getDefinitionByName("global").commandLineArguments == null) {
+					client.getDefinitionByName("Interface::gInitStaticForAllZones").parseCommandLineArguments(visitArguments);
 				}
-			} catch(e) {}
+			} catch(e) { /* Definitions may still be loading at INIT. */ }
+			try {
+				var defines = client.getDefinitionByName("defines");
+				defines.CLIENT_AUTHRANDOM = expAuth;
+				defines.CLIENT_ZONEID = expZone;
+				client.getDefinitionByName("mx.messaging::FlexClient").getInstance().id = expFlex;
+			} catch(e) { /* Retry at COMPLETE and during GUI polling. */ }
+		}
+
+		function loadCompleteHandler(event)
+		{
+		  swmmo = event.target.content;
+		  applyVisitSession(swmmo);
+		  window.nativeWindow.stage.addChild( swmmo );
+		  window.nativeWindow.stage.addEventListener(air.Event.RESIZE, onResize);
+		  window.nativeWindow.addEventListener("displayStateChange", onResize);
+		  window.nativeWindow.stage.addEventListener(window.runtime.flash.events.KeyboardEvent.KEY_DOWN, stageKeyDownListener);
+		  loadInterval = setInterval(function(){
+			applyVisitSession(swmmo);
 			if(!swmmo.getDefinitionByName("globalFlash").gui.GetDefaultGuiElementsLoaded()) { return; }
 			loca = swmmo.getDefinitionByName("GUI.Loca::cLocaManager").GetInstance();
 			assets = swmmo.getDefinitionByName("GUI.Assets::gAssetManager");
