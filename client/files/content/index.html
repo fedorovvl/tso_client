@@ -14,10 +14,39 @@
 			legacyHtmlLoader = null,
 			dtf=new window.runtime.flash.globalization.DateTimeFormatter("en-US"),expZone=null,expAuth,expFlex,settings,settingsFile="settings.json",isDebug=!1,dropboxApiKey,dropboxApiRefresh,notificationManager;
 
-		window.onload = function(){ 
-		   legacyHtmlLoader = window.htmlLoader || window.nativeWindow.stage.getChildAt(0);
-		   var loader = new air.Loader(); 
-		   loader.contentLoaderInfo.addEventListener(air.Event.COMPLETE, loadCompleteHandler)
+		window.onload = function(){
+		  legacyHtmlLoader = window.htmlLoader || window.nativeWindow.stage.getChildAt(0);
+		  air.NativeApplication.nativeApplication.addEventListener("invoke", function(event) {
+			if(rawArgs) { return; }
+			var launchUrl = event.arguments[0] || "";
+			var p = rawArgs = parseParam(launchUrl.replace(/^tso[a-z0-9]*:\/\//i, ""));
+			if(p["window"] && p["window"] == "fullscreen") { window.nativeWindow.stage.displayState = "fullScreenInteractive"; }
+			if(p["window"] && p["window"] == "maximized") { window.nativeWindow.maximize(); }
+			if(p["window"] && p["window"] == "minimized") { window.nativeWindow.minimize(); }
+			if(p["debug"]) { isDebug = true; }
+			if(p["version"]) { version = p["version"]; }
+			if(p["clientconfig"]) { settingsFile = unescape(p["clientconfig"]); }
+			if(p["authrandom"]) { expAuth = p["authrandom"]; }
+			if(p["flexid"]) { expFlex = p["flexid"]; }
+			if(p["zoneid"] && p["zoneid"] != "null") { expZone = p["zoneid"]; }
+			if(p["dropboxApiKey"]) { dropboxApiKey = decodeURIComponent(p["dropboxApiKey"]); }
+			if(p["dropboxApiRefresh"]) { dropboxApiRefresh = decodeURIComponent(p["dropboxApiRefresh"]); }
+			convertSettings();
+			loadClient(launchUrl);
+		  });
+		};
+
+		function loadClient(launchUrl) {
+
+		   var loader = new air.Loader();
+		   if(expZone != null) {
+			   loader.contentLoaderInfo.addEventListener(air.Event.INIT, function(event) {
+				   applyVisitSession(event.target.content, launchUrl);
+			   });
+		   }
+		   loader.contentLoaderInfo.addEventListener(air.Event.COMPLETE, function(event) {
+			   loadCompleteHandler(event, launchUrl);
+		   });
 		   loader.load(new air.URLRequest("client.swf"));
 		   window.nativeWindow.stage.getChildAt(0).paintsDefaultBackground=false;
 		}
@@ -29,9 +58,10 @@
 			var file = air.File.applicationDirectory.resolvePath(window.runtime.flash.system.Capabilities.cpuAddressSize == 32 ? "client-starter.exe" : "client-starter64.exe");
 			nativeProcessStartupInfo.executable = file;
 			var processArgs = new window.runtime.Vector["<String>"]();
-			rawArgs["window"] = mainSettings.mwWindowSize == 'same' ? rawArgs["window"] : mainSettings.mwWindowSize;
-			$.extend(rawArgs, { "flexid": flexid, "authrandom": randomauth, "zoneid": zoneid });
-			processArgs[0] = "tso://?" + Object.keys(rawArgs).map(function(k) { return "{0}={1}".format(k, rawArgs[k]); }).join('&');
+			var childArgs = $.extend({}, rawArgs);
+			childArgs["window"] = mainSettings.mwWindowSize == 'same' ? rawArgs["window"] : mainSettings.mwWindowSize;
+			$.extend(childArgs, { "flexid": flexid, "authrandom": randomauth, "zoneid": zoneid });
+			processArgs[0] = "tso://?" + Object.keys(childArgs).map(function(k) { return "{0}={1}".format(k, childArgs[k]); }).join('&');
 			nativeProcessStartupInfo.arguments = processArgs;
 			process = new window.runtime.flash.desktop.NativeProcess();
 			process.start(nativeProcessStartupInfo);
@@ -61,36 +91,33 @@
 			return result;
 		}
 		
-		function loadCompleteHandler(event)
+		// The child SWF reads its command line once, potentially before the first GUI poll.
+		function applyVisitSession(client, launchUrl)
+		{
+			if(expZone == null) { return; }
+			try {
+				if(client.getDefinitionByName("global").commandLineArguments == null) {
+					client.getDefinitionByName("Interface::gInitStaticForAllZones").parseCommandLineArguments(new window.runtime.Array(launchUrl));
+				}
+			} catch(e) { /* Flex may still be loading at INIT. Retry at COMPLETE. */ }
+			try {
+				var defines = client.getDefinitionByName("defines");
+				defines.CLIENT_AUTHRANDOM = expAuth;
+				defines.CLIENT_ZONEID = expZone;
+				client.getDefinitionByName("mx.messaging::FlexClient").getInstance().id = expFlex;
+			} catch(e) { /* Retry as the remaining definitions become available. */ }
+		}
+
+		function loadCompleteHandler(event, launchUrl)
 		{
 		  swmmo = event.target.content;
+		  applyVisitSession(swmmo, launchUrl);
 		  window.nativeWindow.stage.addChild( swmmo ); 
 		  window.nativeWindow.stage.addEventListener(air.Event.RESIZE, onResize);
 		  window.nativeWindow.addEventListener("displayStateChange", onResize);
 		  window.nativeWindow.stage.addEventListener(window.runtime.flash.events.KeyboardEvent.KEY_DOWN, stageKeyDownListener);
-		  air.NativeApplication.nativeApplication.addEventListener("invoke", function(event) {
-			var p = rawArgs = parseParam(event.arguments[0].replace("tso://", ""));
-			if(p["window"] && p["window"] == "fullscreen") { window.nativeWindow.stage.displayState = "fullScreenInteractive"; }
-			if(p["window"] && p["window"] == "maximized") { window.nativeWindow.maximize(); }
-			if(p["window"] && p["window"] == "minimized") { window.nativeWindow.minimize(); }
-			if(p["debug"]) { isDebug = true; }
-			if(p["version"]) { version = p["version"]; }
-			if(p["clientconfig"]) { settingsFile = unescape(p["clientconfig"]); }
-			if(p["authrandom"]) { expAuth = p["authrandom"]; }
-			if(p["flexid"]) { expFlex = p["flexid"]; }
-			if(p["zoneid"]) { expZone = p["zoneid"]; }
-			if(p["dropboxApiKey"]) { dropboxApiKey = decodeURIComponent(p["dropboxApiKey"]); }
-			if(p["dropboxApiRefresh"]) { dropboxApiRefresh = decodeURIComponent(p["dropboxApiRefresh"]); }
-			convertSettings();
-		  });
-		  loadInterval = setInterval(function(){ 
-		    try {
-				if(expZone != null) {
-				  swmmo.getDefinitionByName("defines").CLIENT_AUTHRANDOM = expAuth;
-				  swmmo.getDefinitionByName("mx.messaging::FlexClient").getInstance().id = expFlex;
-				  swmmo.getDefinitionByName("defines").CLIENT_ZONEID = expZone;
-				}
-			} catch(e) {}
+		  loadInterval = setInterval(function(){
+			applyVisitSession(swmmo, launchUrl);
 			if(!swmmo.getDefinitionByName("globalFlash").gui.GetDefaultGuiElementsLoaded()) { return; }
 			loca = swmmo.getDefinitionByName("GUI.Loca::cLocaManager").GetInstance();
 			assets = swmmo.getDefinitionByName("GUI.Assets::gAssetManager");
