@@ -180,5 +180,12 @@
       "longDesc": "Records and applies buff templates for home and friend islands. Analyzes building states, active buffs, star menu stock, and mine deposit duration before sending, and processes multiple templates in a paced FIFO queue with live progress tracking and recent template quick-launch.",
       "author": "MadFx",
       "url": ""
+   },
+	"user_sunflower_limit.js": {
+      "name": "Sunflower Fertilizer Limit",
+      "shortDesc": "Auto-buy Sunflower Fertilizer up to target stock",
+      "longDesc": "Monitors Star Menu stock of Sunflower Fertilizer, buys missing units with resources up to the configured target, auto-disables when no Sunflower Farm exists, and exports a buff template.",
+      "author": "AimuGemi",
+      "url": ""
    }
 }
