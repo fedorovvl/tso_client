@@ -2,7 +2,7 @@ var SunflowerLimit = (function () {
     var KEY = '_usSunflowerLimit', buying = false, swapped = false, statusEl = null, toggleBtn = null;
     var isFr = String(navigator.language || '').toLowerCase().indexOf('fr') === 0;
     var T = isFr ? {
-        menu: 'Ferme de tournesols', active: 'Tournesols : active (seuil < {a}, cible = {b})',
+        menu: 'Ferme de tournesols', active: 'Tournesols : {s} (seuil < {a}, cible = {b})',
         noFarm: 'Tournesols : OFF (aucune ferme detectee)', bought: 'Tournesols : achat de 1 fertilisant',
         miss: 'Tournesols : ressource manquante : {r} (restant : {n})', notHome: 'Tournesols : va sur ton ile principale pour exporter',
         tplFile: 'tournesolsbuffTemplate.txt', expOk: 'Tournesols : modele exporte ({n} fermes) -> {p}', expErr: 'Tournesols : erreur export : {e}',
@@ -10,7 +10,7 @@ var SunflowerLimit = (function () {
         saved: 'Tournesols : seuil < {a}, cible = {b}', state: 'Tournesols : {s}', status: 'Etat : {s} | Seuil &lt; {a} | Cible = {b}',
         btnTog: 'Script : {s} (cliquer pour basculer)', btnExp: 'Generer le fichier pour booster les fermes', btnCfg: 'Quantites et seuils'
     } : {
-        menu: 'Sunflower Farm', active: 'Sunflowers: active (threshold < {a}, target = {b})',
+        menu: 'Sunflower Farm', active: 'Sunflowers: {s} (threshold < {a}, target = {b})',
         noFarm: 'Sunflowers: OFF (no farm detected)', bought: 'Sunflowers: bought 1 fertilizer',
         miss: 'Sunflowers: missing resource: {r} (remaining: {n})', notHome: 'Sunflowers: go to your home island to export',
         tplFile: 'sunflowersbuffTemplate.txt', expOk: 'Sunflowers: template exported ({n} farms) -> {p}', expErr: 'Sunflowers: export error: {e}',
@@ -19,9 +19,9 @@ var SunflowerLimit = (function () {
         btnTog: 'Script: {s} (click to toggle)', btnExp: 'Generate buff template file', btnCfg: 'Quantities and thresholds'
     };
     var cfg = { seuil: 9, cible: 9, enabled: true };
-    try { var s = readSettings(null, KEY); if (s && typeof s.seuil === 'number') { cfg.seuil = s.seuil; } if (s && typeof s.cible === 'number') { cfg.cible = s.cible; } } catch (e) {}
-    function fmt(t, a, b) { return t.replace('{a}', a).replace('{b}', b); }
-    function saveCfg() { try { storeSettings({ seuil: cfg.seuil, cible: cfg.cible, enabled: true }, KEY); } catch (e) {} }
+    try { var s = readSettings(null, KEY); if (s && typeof s.seuil === 'number') { cfg.seuil = s.seuil; } if (s && typeof s.cible === 'number') { cfg.cible = s.cible; } if (s && typeof s.enabled === 'boolean') { cfg.enabled = s.enabled; } } catch (e) {}
+    function fmt(t, a, b) { return t.replace('{a}', a).replace('{b}', b).replace('{s}', cfg.enabled ? 'ON' : 'OFF'); }
+    function saveCfg() { try { storeSettings({ seuil: cfg.seuil, cible: cfg.cible, enabled: cfg.enabled }, KEY); } catch (e) {} }
     function notify(m) { try { game.showAlert(m); } catch (e) {} try { game.chatMessage(m, 'sunflower'); } catch (e) {} }
     function tm(ms, rep, fn) { var t = new window.runtime.flash.utils.Timer(ms, rep); t.addEventListener(window.runtime.flash.events.TimerEvent.TIMER, fn); t.start(); return t; }
     function resLabel(c) { try { var t = (typeof loca !== 'undefined' && loca && loca.GetText) ? loca.GetText('RES', c) : ''; if (t && String(t).toLowerCase().indexOf('undefined') < 0) { return String(t); } } catch (e) {} return String(c || ''); }
@@ -57,8 +57,8 @@ var SunflowerLimit = (function () {
         var a = parseInt(s, 10), c = String(prompt(T.qCible, Math.max(a, cfg.cible)) || '').replace(/^\s+|\s+$/g, ''); if (!/^\d+$/.test(c) || parseInt(c, 10) < a) { return; }
         cfg.seuil = a; cfg.cible = parseInt(c, 10); saveCfg(); notify(fmt(T.saved, a, cfg.cible)); refresh(); check();
     }
-    function toggle() { cfg.enabled = !cfg.enabled; notify(T.state.replace('{s}', cfg.enabled ? 'ON' : 'OFF')); refresh(); if (cfg.enabled) { check(); } }
-    function refresh() { var st = cfg.enabled ? 'ON' : 'OFF'; if (statusEl) { statusEl.innerHTML = fmt(T.status, cfg.seuil, cfg.cible).replace('{s}', st); } if (toggleBtn) { toggleBtn.innerHTML = T.btnTog.replace('{s}', st); toggleBtn.style.backgroundColor = cfg.enabled ? '#337ab7' : '#777777'; } }
+    function toggle() { cfg.enabled = !cfg.enabled; saveCfg(); notify(T.state.replace('{s}', cfg.enabled ? 'ON' : 'OFF')); refresh(); if (cfg.enabled) { check(); } }
+    function refresh() { var st = cfg.enabled ? 'ON' : 'OFF'; if (statusEl) { statusEl.innerHTML = fmt(T.status, cfg.seuil, cfg.cible); } if (toggleBtn) { toggleBtn.innerHTML = T.btnTog.replace('{s}', st); toggleBtn.style.backgroundColor = cfg.enabled ? '#337ab7' : '#777777'; } }
     function swap() { try { window.nativeWindow.stage.swapChildrenAt(0, 1); } catch (e) {} }
     function close() { var el = document.getElementById('sfDirectPanel'); if (el && el.parentNode) { el.parentNode.removeChild(el); } statusEl = null; toggleBtn = null; if (swapped) { swapped = false; swap(); } }
     function btn(txt, bg, col, fn) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = txt; b.onclick = fn; b.style.cssText = 'display:block;width:100%;padding:8px;margin-bottom:8px;border:1px solid #444;border-radius:4px;cursor:pointer;background-color:' + bg + ';color:' + col + ';'; return b; }
@@ -80,12 +80,14 @@ var SunflowerLimit = (function () {
             if (window.__sfBootTimer) { try { window.__sfBootTimer.stop(); } catch (e) {} }
             if (window.__sfLoopTimer) { try { window.__sfLoopTimer.stop(); } catch (e) {} }
             addToolsMenuItem(T.menu, open); notify(fmt(T.active, cfg.seuil, cfg.cible));
+            window.__sfLoopTimer = tm(1800000, 0, function () { if (window.__sfRunId === id) { try { check(); } catch (e) {} } });
             window.__sfBootTimer = tm(5000, 0, function () {
                 if (window.__sfRunId !== id) { return; }
                 try {
+                    if (!cfg.enabled) { window.__sfBootTimer.stop(); return; }
                     var farms = scan();
-                    if (farms !== null && !farms.length) { if (++z >= 6) { window.__sfBootTimer.stop(); cfg.enabled = false; refresh(); notify(T.noFarm); } return; }
-                    if (farms !== null && farms.length && check()) { window.__sfBootTimer.stop(); window.__sfLoopTimer = tm(1800000, 0, function () { if (window.__sfRunId === id) { try { check(); } catch (e) {} } }); }
+                    if (farms !== null && !farms.length) { if (++z >= 6) { window.__sfBootTimer.stop(); cfg.enabled = false; saveCfg(); refresh(); notify(T.noFarm); } return; }
+                    if (farms !== null && farms.length && check()) { window.__sfBootTimer.stop(); }
                 } catch (e) {}
             });
         } catch (e) {}
